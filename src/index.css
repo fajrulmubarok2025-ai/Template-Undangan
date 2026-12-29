@@ -13,6 +13,8 @@
     font-family: var(--font-sans);
     background-color: #f4f3ef;
     color: #1a1816;
+    overflow-x: clip;
+    width: 100%;
   }
 
   button,
@@ -23,6 +25,32 @@
 
 .font-arabic {
   font-family: var(--font-arabic);
+}
+
+/* Dedicated Letterhead (Kop Surat) Font Family Classes */
+.font-kop-cormorant {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+.font-kop-times {
+  font-family: "Tinos", "Times New Roman", Times, serif;
+}
+.font-kop-playfair {
+  font-family: "Playfair Display", Georgia, serif;
+}
+.font-kop-merriweather {
+  font-family: "Merriweather", Cambria, Georgia, serif;
+}
+.font-kop-cinzel {
+  font-family: "Cinzel", Georgia, serif;
+}
+.font-kop-jakarta {
+  font-family: "Plus Jakarta Sans", -apple-system, sans-serif;
+}
+.font-kop-montserrat {
+  font-family: "Montserrat", Arial, sans-serif;
+}
+.font-kop-amiri {
+  font-family: "Amiri", "Traditional Arabic", Georgia, serif;
 }
 
 .tabular-nums {

@@ -1,14 +1,26 @@
 import { useState, type ChangeEvent } from 'react';
 import { Upload, Save, PenTool, Trash2, RefreshCw } from 'lucide-react';
-import type { OrganizationProfile, HeaderStyle, StampShape } from '../types';
+import type {
+  OrganizationProfile,
+  HeaderStyle,
+  StampShape,
+  LetterheadFontId,
+} from '../types';
 import { compressImageFile } from '../lib/imageUtils';
 import { formatLetterNumber } from '../lib/letterNumber';
+import {
+  DEFAULT_LETTERHEAD_FONT,
+  LETTERHEAD_FONTS,
+  getLetterheadFont,
+} from '../lib/letterheadFonts';
 import { DEFAULT_ORG_EMBLEM_URL } from '../data/templates';
 import { StampSvg } from './StampSvg';
 
 interface OrganizationPanelProps {
   org: OrganizationProfile;
   isSignedIn: boolean;
+  headerFont?: LetterheadFontId;
+  onChangeHeaderFont?: (font: LetterheadFontId) => void;
   onChange: (patch: Partial<OrganizationProfile>) => void;
   onSaveCloud: () => Promise<void>;
   onOpenSignature: () => void;
@@ -17,11 +29,14 @@ interface OrganizationPanelProps {
 export function OrganizationPanel({
   org,
   isSignedIn,
+  headerFont = DEFAULT_LETTERHEAD_FONT,
+  onChangeHeaderFont,
   onChange,
   onSaveCloud,
   onOpenSignature,
 }: OrganizationPanelProps) {
   const [saving, setSaving] = useState(false);
+  const activeKopFont = getLetterheadFont(headerFont);
 
   const handleLogoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -252,6 +267,68 @@ export function OrganizationPanel({
                     />
                   ))}
                 </div>
+              </div>
+            </div>
+
+            {/* Dedicated Letterhead Font Family Selector */}
+            <div className="pt-4 border-t border-stone-100 space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <label className="block text-xs font-medium text-stone-700">
+                  Jenis Huruf Kop Surat &amp; Judul Instansi
+                </label>
+                <span className="text-[11px] text-[#144535] font-medium">
+                  {activeKopFont.name} · {activeKopFont.styleLabel}
+                </span>
+              </div>
+
+              {/* Live preview strip */}
+              <div className="bg-[#FAF9F6] border border-stone-200 rounded-xl px-4 py-3.5 text-center">
+                {org.parentName && (
+                  <p
+                    className={`${activeKopFont.className} text-xs uppercase tracking-wider text-stone-600 truncate`}
+                  >
+                    {org.parentName}
+                  </p>
+                )}
+                <p
+                  className={`${activeKopFont.className} text-lg sm:text-xl font-bold uppercase tracking-tight leading-snug`}
+                  style={{ color: org.primaryColor || '#144535' }}
+                >
+                  {org.name || 'NAMA INSTANSI'}
+                </p>
+                {org.tagline && (
+                  <p className={`${activeKopFont.className} italic text-xs text-stone-500 mt-0.5 truncate`}>
+                    {org.tagline}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {LETTERHEAD_FONTS.map((font) => {
+                  const selected = font.id === activeKopFont.id;
+                  return (
+                    <button
+                      key={font.id}
+                      type="button"
+                      onClick={() => onChangeHeaderFont?.(font.id)}
+                      className={`p-2.5 rounded-lg border text-left transition-colors min-w-0 ${
+                        selected
+                          ? 'border-[#144535] bg-[#ECF2EE]/70 text-[#144535] ring-1 ring-[#144535]/30'
+                          : 'border-stone-200 bg-white text-stone-800 hover:border-stone-400'
+                      }`}
+                    >
+                      <span className={`${font.className} block text-sm font-bold leading-tight truncate`}>
+                        Aa — Kop
+                      </span>
+                      <span className="block text-[11px] font-medium mt-1 truncate">
+                        {font.name}
+                      </span>
+                      <span className="block text-[10px] text-stone-500 truncate">
+                        {font.styleLabel}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

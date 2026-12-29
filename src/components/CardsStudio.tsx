@@ -20,6 +20,7 @@ import type {
   SupportedLang,
 } from '../types';
 import { GreetingCardPreview } from './GreetingCardPreview';
+import { ScaledPaperFrame } from './ScaledPaperFrame';
 import {
   exportDualCardCombinedPng,
   exportDualCardPdf,
@@ -182,7 +183,7 @@ export function CardsStudio({
   };
 
   return (
-    <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 sm:space-y-6 overflow-x-clip">
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200 pb-5">
         <div>
@@ -294,134 +295,134 @@ export function CardsStudio({
             </span>
           </div>
 
-          {/* Interactive 3D Envelope & Flip Stage */}
-          <div className="bg-[#ECEAE4] border border-stone-200 rounded-xl p-5 sm:p-8 flex items-center justify-center overflow-hidden min-h-[340px]">
+          {/* Interactive 3D Envelope & Flip Stage (auto-scales smoothly for phone/APK screens) */}
+          <div className="bg-[#ECEAE4] border border-stone-200 rounded-xl p-3 sm:p-6 overflow-hidden">
             <div
-              className={`w-full flex justify-center transition-transform ${
+              className={`mx-auto ${
                 prefs.deviceViewMode === 'mobile'
                   ? 'max-w-[360px] border-[6px] border-stone-800 rounded-[24px] p-2 bg-stone-900 shadow-xl'
-                  : ''
+                  : 'w-full'
               }`}
-              style={{
-                transform: prefs.previewScale !== 100 ? `scale(${prefs.previewScale / 100})` : undefined,
-              }}
             >
-              <div className="relative w-full max-w-[760px] aspect-[4/3] perspective-stage">
-                {/* Envelope Shell (shown smoothly when closed) */}
-                <div
-                  className={`absolute inset-0 z-20 transition-opacity duration-500 ${
-                    isEnvelopeOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                  }`}
-                >
-                  {/* Envelope Back / Body */}
+              <ScaledPaperFrame
+                baseWidth={760}
+                scaleFactor={Math.min(1, prefs.previewScale / 100)}
+              >
+                <div className="relative w-[760px] aspect-[4/3] perspective-stage">
+                  {/* Envelope Shell (shown smoothly when closed) */}
                   <div
-                    className="absolute inset-0 rounded-sm shadow-[0_14px_38px_rgba(26,24,22,0.22)] border border-[#D4AF37]/40 overflow-hidden"
-                    style={{
-                      background:
-                        'linear-gradient(145deg, #164435 0%, #0F3126 60%, #0A241C 100%)',
-                    }}
+                    className={`absolute inset-0 z-20 transition-opacity duration-500 ${
+                      isEnvelopeOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                    }`}
                   >
-                    {/* Subtle diagonal paper fold lines */}
+                    {/* Envelope Back / Body */}
                     <div
-                      className="absolute inset-0 opacity-20"
+                      className="absolute inset-0 rounded-sm shadow-[0_14px_38px_rgba(26,24,22,0.22)] border border-[#D4AF37]/40 overflow-hidden"
                       style={{
                         background:
-                          'linear-gradient(to top right, transparent 49.5%, #D4AF37 50%, transparent 50.5%), linear-gradient(to top left, transparent 49.5%, #D4AF37 50%, transparent 50.5%)',
+                          'linear-gradient(145deg, #164435 0%, #0F3126 60%, #0A241C 100%)',
                       }}
-                    />
-                    <div className="absolute inset-3.5 border border-[#D4AF37]/30 pointer-events-none" />
-                    {/* Recipient label preview */}
-                    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-center w-3/4">
-                      <p className="text-[10px] tracking-[0.22em] uppercase text-[#E5CFA0]/80 font-sans">
-                        {docData.cardSubheading || activeTheme.occasion[docData.language]}
-                      </p>
-                      <p className="font-serif text-lg sm:text-xl text-[#FBF7EC] mt-1 truncate">
-                        {docData.cardHeading || activeTheme.title[docData.language]}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Animated Triangular Flap */}
-                  <div
-                    className={`envelope-flap absolute top-0 left-0 right-0 h-[56%] ${
-                      isEnvelopeOpen ? 'is-open' : ''
-                    }`}
-                  >
-                    <svg
-                      viewBox="0 0 100 56"
-                      preserveAspectRatio="none"
-                      className="w-full h-full drop-shadow-md"
                     >
-                      <polygon
-                        points="0,0 100,0 50,55"
-                        fill="#1A4F3D"
-                        stroke="#D4AF37"
-                        strokeWidth="0.45"
-                        strokeOpacity="0.65"
+                      {/* Subtle diagonal paper fold lines */}
+                      <div
+                        className="absolute inset-0 opacity-20"
+                        style={{
+                          background:
+                            'linear-gradient(to top right, transparent 49.5%, #D4AF37 50%, transparent 50.5%), linear-gradient(to top left, transparent 49.5%, #D4AF37 50%, transparent 50.5%)',
+                        }}
                       />
-                    </svg>
+                      <div className="absolute inset-3.5 border border-[#D4AF37]/30 pointer-events-none" />
+                      {/* Recipient label preview */}
+                      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-center w-3/4">
+                        <p className="text-[10px] tracking-[0.22em] uppercase text-[#E5CFA0]/80 font-sans">
+                          {docData.cardSubheading || activeTheme.occasion[docData.language]}
+                        </p>
+                        <p className="font-serif text-lg sm:text-xl text-[#FBF7EC] mt-1 truncate">
+                          {docData.cardHeading || activeTheme.title[docData.language]}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Animated Triangular Flap */}
+                    <div
+                      className={`envelope-flap absolute top-0 left-0 right-0 h-[56%] ${
+                        isEnvelopeOpen ? 'is-open' : ''
+                      }`}
+                    >
+                      <svg
+                        viewBox="0 0 100 56"
+                        preserveAspectRatio="none"
+                        className="w-full h-full drop-shadow-md"
+                      >
+                        <polygon
+                          points="0,0 100,0 50,55"
+                          fill="#1A4F3D"
+                          stroke="#D4AF37"
+                          strokeWidth="0.45"
+                          strokeOpacity="0.65"
+                        />
+                      </svg>
+                    </div>
+
+                    {/* Clickable Antique Gold Wax Seal */}
+                    <button
+                      type="button"
+                      onClick={() => setIsEnvelopeOpen(true)}
+                      className="envelope-seal-btn absolute top-[54%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full flex flex-col items-center justify-center shadow-[0_6px_22px_rgba(0,0,0,0.4)] border-2 border-[#F4DF9E]"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 35% 30%, #E7C86E 0%, #B88B2E 58%, #7C5A18 100%)',
+                      }}
+                      aria-label="Buka kartu ucapan"
+                    >
+                      <MailOpen className="w-5 h-5 text-[#1F1707]" />
+                      <span className="text-[9px] font-sans font-bold uppercase tracking-wider text-[#1F1707] mt-0.5">
+                        Buka
+                      </span>
+                    </button>
                   </div>
 
-                  {/* Clickable Antique Gold Wax Seal */}
-                  <button
-                    type="button"
-                    onClick={() => setIsEnvelopeOpen(true)}
-                    className="envelope-seal-btn absolute top-[54%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full flex flex-col items-center justify-center shadow-[0_6px_22px_rgba(0,0,0,0.4)] border-2 border-[#F4DF9E]"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 35% 30%, #E7C86E 0%, #B88B2E 58%, #7C5A18 100%)',
-                    }}
-                    aria-label="Buka kartu ucapan"
-                  >
-                    <MailOpen className="w-5 h-5 text-[#1F1707]" />
-                    <span className="text-[9px] font-sans font-bold uppercase tracking-wider text-[#1F1707] mt-0.5">
-                      Buka
-                    </span>
-                  </button>
-                </div>
-
-                {/* 3D Flip Card Rising Out of Envelope */}
-                <div
-                  className={`envelope-card-rise w-full h-full ${
-                    isEnvelopeOpen ? 'is-revealed' : 'is-inside'
-                  }`}
-                >
+                  {/* 3D Flip Card Rising Out of Envelope */}
                   <div
-                    onClick={() => setIsFlipped((v) => !v)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setIsFlipped((v) => !v);
-                      }
-                    }}
-                    className={`flip-card-inner w-full h-full cursor-pointer ${
-                      isFlipped ? 'is-flipped' : ''
+                    className={`envelope-card-rise w-full h-full ${
+                      isEnvelopeOpen ? 'is-revealed' : 'is-inside'
                     }`}
-                    aria-label="Balik kartu ucapan"
                   >
-                    {/* Front Face */}
-                    <div className="flip-card-face w-full h-full">
-                      <GreetingCardPreview
-                        docData={docData}
-                        org={org}
-                        compact={prefs.deviceViewMode === 'mobile'}
-                        side="front"
-                      />
-                    </div>
-                    {/* Back Face */}
-                    <div className="flip-card-face flip-card-back w-full h-full">
-                      <GreetingCardPreview
-                        docData={docData}
-                        org={org}
-                        compact={prefs.deviceViewMode === 'mobile'}
-                        side="back"
-                      />
+                    <div
+                      onClick={() => setIsFlipped((v) => !v)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setIsFlipped((v) => !v);
+                        }
+                      }}
+                      className={`flip-card-inner w-full h-full cursor-pointer ${
+                        isFlipped ? 'is-flipped' : ''
+                      }`}
+                      aria-label="Balik kartu ucapan"
+                    >
+                      {/* Front Face */}
+                      <div className="flip-card-face w-full h-full">
+                        <GreetingCardPreview
+                          docData={docData}
+                          org={org}
+                          side="front"
+                        />
+                      </div>
+                      {/* Back Face */}
+                      <div className="flip-card-face flip-card-back w-full h-full">
+                        <GreetingCardPreview
+                          docData={docData}
+                          org={org}
+                          side="back"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </ScaledPaperFrame>
             </div>
           </div>
 

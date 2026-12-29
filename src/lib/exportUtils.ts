@@ -15,9 +15,15 @@ import {
 } from 'docx';
 import { saveAs } from 'file-saver';
 import JSZip from 'jszip';
-import type { NaskahDocument, OrganizationProfile, BulkRecipient } from '../types';
+import type {
+  NaskahDocument,
+  OrganizationProfile,
+  BulkRecipient,
+  LetterheadFontId,
+} from '../types';
 import { LETTER_FIELD_LABELS, getLangMeta } from './i18n';
 import { applyAutoFill } from './letterNumber';
+import { getLetterheadFont } from './letterheadFonts';
 import { buildStampSvgMarkup, dataUrlToUint8Array, svgToPngBytes } from './imageUtils';
 import { buildVerificationUrl, generateQrDataUrl } from '../components/QrCodeBadge';
 
@@ -137,11 +143,13 @@ export async function exportDualCardCombinedPng(
 export async function buildDocxBlob(
   docData: NaskahDocument,
   org: OrganizationProfile,
-  overrideRecipient?: BulkRecipient
+  overrideRecipient?: BulkRecipient,
+  headerFont?: LetterheadFontId
 ): Promise<Blob> {
   const langMeta = getLangMeta(docData.language);
   const isRtl = langMeta.dir === 'rtl';
   const labels = LETTER_FIELD_LABELS[docData.language];
+  const kopFont = getLetterheadFont(headerFont);
   const alignStart = isRtl ? AlignmentType.RIGHT : AlignmentType.LEFT;
   const alignEnd = isRtl ? AlignmentType.LEFT : AlignmentType.RIGHT;
 
@@ -169,7 +177,7 @@ export async function buildDocxBlob(
             text: (org.parentName || '').toUpperCase(),
             size: 18,
             color: '57534E',
-            font: 'Georgia',
+            font: kopFont.wordFont,
           }),
         ],
       }),
@@ -182,7 +190,7 @@ export async function buildDocxBlob(
             bold: true,
             size: 28,
             color: '144535',
-            font: 'Georgia',
+            font: kopFont.wordFont,
           }),
         ],
       }),
@@ -470,8 +478,12 @@ export async function buildDocxBlob(
   return Packer.toBlob(wordDoc);
 }
 
-export async function exportToWord(docData: NaskahDocument, org: OrganizationProfile): Promise<void> {
-  const blob = await buildDocxBlob(docData, org);
+export async function exportToWord(
+  docData: NaskahDocument,
+  org: OrganizationProfile,
+  headerFont?: LetterheadFontId
+): Promise<void> {
+  const blob = await buildDocxBlob(docData, org, undefined, headerFont);
   saveAs(blob, `${sanitizeFilename(docData.title)}.docx`);
 }
 
@@ -666,11 +678,13 @@ function escapeHtml(raw: string | undefined): string {
 function buildStandaloneLetterHtml(
   docData: NaskahDocument,
   org: OrganizationProfile,
-  qrDataUrl = ''
+  qrDataUrl = '',
+  headerFont?: LetterheadFontId
 ): string {
   const langMeta = getLangMeta(docData.language);
   const isRtl = langMeta.dir === 'rtl';
   const labels = LETTER_FIELD_LABELS[docData.language];
+  const kopFont = getLetterheadFont(headerFont);
   const accent = /^#[0-9a-fA-F]{3,8}$/.test(org.primaryColor || '') ? org.primaryColor : '#144535';
 
   const autoVars: Record<string, string> = {
@@ -720,6 +734,7 @@ function buildStandaloneLetterHtml(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(docData.title)} — Naskah</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${kopFont.googleFontFamily}&display=swap" />
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 24px 16px 48px; background: #F4F3EF; color: #1A1816; font-family: ${
@@ -734,9 +749,9 @@ function buildStandaloneLetterHtml(
     .kop-subline { border-bottom: 1px solid #1A1816; margin-bottom: 28px; }
     .kop-logo { width: 72px; height: 72px; object-fit: contain; flex-shrink: 0; }
     .kop-text { flex: 1; text-align: center; }
-    .kop-parent { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #57534E; margin: 0; }
-    .kop-name { font-size: 22px; font-weight: 700; text-transform: uppercase; color: ${accent}; margin: 2px 0; }
-    .kop-tag { font-style: italic; font-size: 12px; color: #57534E; margin: 0; }
+    .kop-parent { font-family: ${kopFont.htmlCssFamily}; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #57534E; margin: 0; }
+    .kop-name { font-family: ${kopFont.htmlCssFamily}; font-size: 22px; font-weight: 700; text-transform: uppercase; color: ${accent}; margin: 2px 0; }
+    .kop-tag { font-family: ${kopFont.htmlCssFamily}; font-style: italic; font-size: 12px; color: #57534E; margin: 0; }
     .kop-addr { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11px; color: #57534E; margin: 6px 0 0; }
     .date-row { text-align: ${isRtl ? 'left' : 'right'}; font-size: 14px; margin-bottom: 18px; }
     .meta { border-collapse: collapse; margin-bottom: 22px; font-size: 14px; }
@@ -890,7 +905,8 @@ function buildStandaloneCardHtml(docData: NaskahDocument, org: OrganizationProfi
 
 export async function exportDocumentToHtml(
   docData: NaskahDocument,
-  org: OrganizationProfile
+  org: OrganizationProfile,
+  headerFont?: LetterheadFontId
 ): Promise<void> {
   let qrDataUrl = '';
   if (docData.docKind !== 'card' && docData.category === 'official' && docData.qrVisible !== false) {
@@ -904,7 +920,7 @@ export async function exportDocumentToHtml(
   const html =
     docData.docKind === 'card'
       ? buildStandaloneCardHtml(docData, org)
-      : buildStandaloneLetterHtml(docData, org, qrDataUrl);
+      : buildStandaloneLetterHtml(docData, org, qrDataUrl, headerFont);
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   saveAs(blob, `${sanitizeFilename(docData.title)}.html`);
 }

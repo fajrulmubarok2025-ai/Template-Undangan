@@ -24,6 +24,7 @@ import type {
   AppPreferences,
   AuditLogEntry,
   DocStatus,
+  LetterheadFontId,
   NaskahDocument,
   OrganizationProfile,
   PresenceEntry,
@@ -31,7 +32,9 @@ import type {
 } from '../types';
 import { LANGUAGES, formatLocalizedDate } from '../lib/i18n';
 import { PLACEHOLDER_TOKENS, formatLetterNumber } from '../lib/letterNumber';
+import { DEFAULT_LETTERHEAD_FONT, LETTERHEAD_FONTS } from '../lib/letterheadFonts';
 import { LetterPreview } from './LetterPreview';
+import { ScaledPaperFrame } from './ScaledPaperFrame';
 import {
   exportNodeToPdf,
   exportNodeToPng,
@@ -60,6 +63,7 @@ interface LetterEditorStudioProps {
   onSaveAsTemplate: (name: string, description: string) => Promise<void>;
   onLogToAgenda: () => Promise<void>;
   onOpenVerifyModal: () => void;
+  onChangeHeaderFont?: (font: LetterheadFontId) => void;
   onNotify: (title: string, message: string, type: 'export' | 'number' | 'info' | 'status') => void;
 }
 
@@ -100,6 +104,7 @@ export function LetterEditorStudio({
   onSaveAsTemplate,
   onLogToAgenda,
   onOpenVerifyModal,
+  onChangeHeaderFont,
   onNotify,
 }: LetterEditorStudioProps) {
   const [editorTab, setEditorTab] = useState<'isi' | 'penerima' | 'tanda'>('isi');
@@ -162,7 +167,7 @@ export function LetterEditorStudio({
   const handleExportWord = async () => {
     setBusy(true);
     try {
-      await exportToWord(docData, org);
+      await exportToWord(docData, org, prefs.headerFont);
       onNotify('Ekspor Word Berhasil', `"${docData.title}.docx" berhasil dibuat.`, 'export');
     } finally {
       setBusy(false);
@@ -208,9 +213,9 @@ export function LetterEditorStudio({
   );
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-clip">
       {/* Workspace Action Toolbar (below top bar) */}
-      <div className="no-print bg-white border border-stone-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print bg-white border border-stone-200 rounded-xl px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="flex items-center gap-1 p-1 bg-stone-100 rounded-lg">
             <button
@@ -414,14 +419,14 @@ export function LetterEditorStudio({
             {(
               [
                 ['isi', 'Isi & Nomor'],
-                ['penerima', 'Penerima & Otomatis'],
+                ['penerima', 'Penerima'],
                 ['tanda', 'TTD & Stempel'],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
                 onClick={() => setEditorTab(key)}
-                className={`flex-1 py-3 px-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                className={`flex-1 py-2.5 sm:py-3 px-1.5 sm:px-2 text-[11px] sm:text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
                   editorTab === key
                     ? 'border-[#144535] text-[#144535] bg-white'
                     : 'border-transparent text-stone-500 hover:text-stone-900'
@@ -665,6 +670,22 @@ export function LetterEditorStudio({
                     />
                     Tampilkan kop surat &amp; logo instansi pada surat ini
                   </label>
+                  <div className="pt-1">
+                    <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                      Jenis Huruf Kop Surat &amp; Judul Instansi
+                    </label>
+                    <select
+                      value={prefs.headerFont || DEFAULT_LETTERHEAD_FONT}
+                      onChange={(e) => onChangeHeaderFont?.(e.target.value as LetterheadFontId)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-800 focus:outline-none focus:border-[#144535]"
+                    >
+                      {LETTERHEAD_FONTS.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name} — {f.styleLabel}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </>
             )}
@@ -871,33 +892,46 @@ export function LetterEditorStudio({
           </fieldset>
         </aside>
 
-        {/* Right Live A4 Archival Preview */}
-        <section
-          className={`pb-8 overflow-x-auto ${
-            prefs.deviceViewMode === 'mobile'
-              ? 'xl:col-span-7 flex flex-col items-center'
-              : 'xl:col-span-7'
-          }`}
-        >
+        {/* Right Live A4 Archival Preview (auto-fits mobile APK screens without horizontal scroll) */}
+        <section className="xl:col-span-7 pb-8 min-w-0 w-full">
+          {prefs.deviceViewMode === 'mobile' ? (
+            <div className="flex justify-center">
+              <div className="w-full max-w-[390px] border-[6px] border-stone-800 rounded-[28px] overflow-hidden bg-white shadow-xl">
+                <ScaledPaperFrame baseWidth={794} scaleFactor={Math.min(1, prefs.previewScale / 100)}>
+                  <LetterPreview
+                    docData={docData}
+                    org={org}
+                    headerFont={prefs.headerFont}
+                    onVerifyClick={onOpenVerifyModal}
+                  />
+                </ScaledPaperFrame>
+              </div>
+            </div>
+          ) : (
+            <ScaledPaperFrame
+              baseWidth={794}
+              scaleFactor={prefs.previewScale / 100}
+              allowOverflowDesktop={prefs.deviceViewMode === 'desktop' && prefs.previewScale > 100}
+            >
+              <LetterPreview
+                docData={docData}
+                org={org}
+                headerFont={prefs.headerFont}
+                onVerifyClick={onOpenVerifyModal}
+              />
+            </ScaledPaperFrame>
+          )}
+
+          {/* Dedicated crisp unscaled A4 off-screen node for PDF/PNG/WhatsApp export */}
           <div
-            className={`transition-transform origin-top ${
-              prefs.deviceViewMode === 'mobile'
-                ? 'w-full max-w-[400px] border-[6px] border-stone-800 rounded-[28px] overflow-hidden bg-white shadow-xl'
-                : prefs.deviceViewMode === 'desktop'
-                ? 'min-w-[794px] mx-auto'
-                : 'w-full'
-            }`}
-            style={{
-              transform: prefs.previewScale !== 100 ? `scale(${prefs.previewScale / 100})` : undefined,
-              marginBottom: prefs.previewScale > 100 ? `${(prefs.previewScale - 100) * 10}px` : undefined,
-            }}
+            className="no-print fixed -left-[9999px] top-0 w-[794px] pointer-events-none"
+            aria-hidden="true"
           >
             <LetterPreview
               ref={previewRef}
               docData={docData}
               org={org}
-              compact={prefs.deviceViewMode === 'mobile'}
-              onVerifyClick={onOpenVerifyModal}
+              headerFont={prefs.headerFont}
             />
           </div>
         </section>

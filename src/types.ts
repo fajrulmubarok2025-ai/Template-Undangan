@@ -248,9 +248,19 @@ export type ActiveView = 'studio' | 'templates' | 'cards' | 'bulk' | 'agenda' | 
 
 export type DeviceViewMode = 'auto' | 'desktop' | 'mobile';
 export type UiFontScale = 'compact' | 'normal' | 'large';
+export type LetterheadFontId =
+  | 'cormorant'
+  | 'times'
+  | 'playfair'
+  | 'merriweather'
+  | 'cinzel'
+  | 'jakarta'
+  | 'montserrat'
+  | 'amiri';
 
 export interface AppPreferences {
   deviceViewMode: DeviceViewMode;
   previewScale: number; // e.g., 75, 85, 100, 110
   uiFontScale: UiFontScale;
+  headerFont?: LetterheadFontId;
 }

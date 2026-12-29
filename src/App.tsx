@@ -38,6 +38,7 @@ import {
 } from './data/templates';
 import { CARD_THEMES, getCardDefaults } from './data/cardThemes';
 import { formatLetterNumber } from './lib/letterNumber';
+import { DEFAULT_LETTERHEAD_FONT, LETTERHEAD_FONTS } from './lib/letterheadFonts';
 import { exportArchiveToHtml, exportDocumentToHtml } from './lib/exportUtils';
 import { UI_STRINGS, formatLocalizedDate } from './lib/i18n';
 import { useOnlineStatus } from './hooks/usePWA';
@@ -79,6 +80,7 @@ const DEFAULT_PREFS: AppPreferences = {
   deviceViewMode: 'auto',
   previewScale: 100,
   uiFontScale: 'normal',
+  headerFont: DEFAULT_LETTERHEAD_FONT,
 };
 
 function loadSavedPrefs(): AppPreferences {
@@ -86,6 +88,9 @@ function loadSavedPrefs(): AppPreferences {
     const raw = localStorage.getItem('naskah_prefs');
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<AppPreferences>;
+    const validHeaderFont = LETTERHEAD_FONTS.some((f) => f.id === parsed.headerFont)
+      ? parsed.headerFont
+      : DEFAULT_LETTERHEAD_FONT;
     return {
       deviceViewMode:
         parsed.deviceViewMode === 'desktop' || parsed.deviceViewMode === 'mobile'
@@ -99,6 +104,7 @@ function loadSavedPrefs(): AppPreferences {
         parsed.uiFontScale === 'compact' || parsed.uiFontScale === 'large'
           ? parsed.uiFontScale
           : 'normal',
+      headerFont: validHeaderFont,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -775,11 +781,11 @@ function NaskahWorkspace() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F3EF] text-[#1A1816]">
       {/* Clean Three-Zone Top Bar */}
-      <header className="no-print sticky top-0 z-40 h-16 bg-[#FAF9F6]/95 backdrop-blur-sm border-b border-stone-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
+      <header className="no-print sticky top-0 z-40 h-14 sm:h-16 bg-[#FAF9F6]/95 backdrop-blur-sm border-b border-stone-200 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Single-line Brand Wordmark */}
         <button
           onClick={() => setActiveView('studio')}
-          className="font-serif text-2xl font-bold tracking-tight text-[#144535] whitespace-nowrap shrink-0"
+          className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-[#144535] whitespace-nowrap shrink-0"
         >
           Naskah
         </button>
@@ -802,11 +808,11 @@ function NaskahWorkspace() {
         </nav>
 
         {/* Zone 3: Primary Action + Compact Notification/Auth Controls */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setFamilyPhotoOpen(true)}
-            className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-[#D4AF37]/75 hover:ring-[#144535] hover:scale-105 transition-all shrink-0 focus:outline-none focus:ring-[#144535]"
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden ring-2 ring-[#D4AF37]/75 hover:ring-[#144535] hover:scale-105 transition-all shrink-0 focus:outline-none focus:ring-[#144535]"
             title="Lihat foto keluarga"
             aria-label="Buka foto keluarga"
           >
@@ -819,10 +825,10 @@ function NaskahWorkspace() {
 
           <button
             onClick={() => setNotifOpen(true)}
-            className="relative p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-lg transition-colors"
+            className="relative p-1.5 sm:p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-lg transition-colors"
             aria-label="Notifikasi Pintar"
           >
-            <Bell className="w-[18px] h-[18px]" />
+            <Bell className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" />
             {unreadCount > 0 && (
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#8A6525]" />
             )}
@@ -832,31 +838,36 @@ function NaskahWorkspace() {
             <button
               type="button"
               onClick={() => setAppLocked(true)}
-              className="p-2 text-stone-600 hover:text-[#144535] hover:bg-stone-200/60 rounded-lg transition-colors"
+              className="p-1.5 sm:p-2 text-stone-600 hover:text-[#144535] hover:bg-stone-200/60 rounded-lg transition-colors"
               title="Kunci aplikasi"
               aria-label="Kunci aplikasi"
             >
-              <Lock className="w-[18px] h-[18px]" />
+              <Lock className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" />
             </button>
           )}
 
           <button
             onClick={() => setSettingsOpen(true)}
-            className="p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-lg transition-colors"
+            className="p-1.5 sm:p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-lg transition-colors"
             title="Pengaturan & Unduh HTML"
             aria-label="Pengaturan"
           >
-            <Settings className="w-[18px] h-[18px]" />
+            <Settings className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" />
           </button>
 
           {user ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 onClick={handleSaveDocCloud}
                 disabled={isSaving}
-                className="px-4 py-2 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                className="px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
               >
-                {isSaving ? 'Menyimpan...' : ui.saveCloud}
+                {isSaving ? '...' : (
+                  <>
+                    <span className="sm:hidden">Simpan</span>
+                    <span className="hidden sm:inline">{ui.saveCloud}</span>
+                  </>
+                )}
               </button>
               <button
                 onClick={handleSignOut}
@@ -870,7 +881,7 @@ function NaskahWorkspace() {
           ) : (
             <button
               onClick={handleSignIn}
-              className="px-4 py-2 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors whitespace-nowrap shrink-0"
+              className="px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors whitespace-nowrap shrink-0"
             >
               {ui.signIn}
             </button>
@@ -878,7 +889,7 @@ function NaskahWorkspace() {
 
           <button
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="lg:hidden p-2 text-stone-700 hover:bg-stone-200/60 rounded-lg"
+            className="lg:hidden p-1.5 text-stone-700 hover:bg-stone-200/60 rounded-lg shrink-0"
             aria-label="Menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -937,6 +948,7 @@ function NaskahWorkspace() {
             onOpenVerifyModal={() =>
               setVerifyModal({ docId: docData.id, letterNumber: docData.letterNumber })
             }
+            onChangeHeaderFont={(font) => updatePrefs({ headerFont: font })}
             onNotify={(t, m, type) => {
               notify(t, m, type, docData.id);
             }}
@@ -1002,6 +1014,8 @@ function NaskahWorkspace() {
           <OrganizationPanel
             org={org}
             isSignedIn={Boolean(user)}
+            headerFont={prefs.headerFont}
+            onChangeHeaderFont={(font) => updatePrefs({ headerFont: font })}
             onChange={(patch) => setOrg((prev) => ({ ...prev, ...patch }))}
             onSaveCloud={handleSaveOrgCloud}
             onOpenSignature={() => {
@@ -1097,7 +1111,7 @@ function NaskahWorkspace() {
         onChangePrefs={updatePrefs}
         onResetPrefs={() => updatePrefs(DEFAULT_PREFS)}
         onDownloadCurrentHtml={() => {
-          void exportDocumentToHtml(docData, org).then(() => {
+          void exportDocumentToHtml(docData, org, prefs.headerFont).then(() => {
             notify(
               'HTML Offline Diunduh',
               `"${docData.title}.html" siap dibuka langsung di browser komputer atau HP.`,

@@ -1,7 +1,13 @@
 import { forwardRef } from 'react';
-import type { NaskahDocument, OrganizationProfile, BulkRecipient } from '../types';
+import type {
+  NaskahDocument,
+  OrganizationProfile,
+  BulkRecipient,
+  LetterheadFontId,
+} from '../types';
 import { getLangMeta, LETTER_FIELD_LABELS } from '../lib/i18n';
 import { applyAutoFill } from '../lib/letterNumber';
+import { getLetterheadFont } from '../lib/letterheadFonts';
 import { DEFAULT_ORG_EMBLEM_URL } from '../data/templates';
 import { StampSvg } from './StampSvg';
 import { QrCodeBadge } from './QrCodeBadge';
@@ -12,15 +18,17 @@ interface LetterPreviewProps {
   overrideRecipient?: BulkRecipient;
   highlightField?: string;
   compact?: boolean;
+  headerFont?: LetterheadFontId;
   onVerifyClick?: () => void;
 }
 
 export const LetterPreview = forwardRef<HTMLDivElement, LetterPreviewProps>(
-  ({ docData, org, overrideRecipient, compact = false, onVerifyClick }, ref) => {
+  ({ docData, org, overrideRecipient, compact = false, headerFont, onVerifyClick }, ref) => {
     const langMeta = getLangMeta(docData.language);
     const isRtl = langMeta.dir === 'rtl';
     const labels = LETTER_FIELD_LABELS[docData.language];
     const accent = org.primaryColor || '#144535';
+    const kopFont = getLetterheadFont(headerFont);
 
     const autoVars: Record<string, string> = {
       nama: overrideRecipient?.nama || docData.recipientName || '[Nama Penerima]',
@@ -73,13 +81,13 @@ export const LetterPreview = forwardRef<HTMLDivElement, LetterPreviewProps>(
                   )}
                   <div>
                     <p
-                      className="font-sans text-base font-bold tracking-tight leading-snug"
+                      className={`${kopFont.className} text-base font-bold tracking-tight leading-snug`}
                       style={{ color: accent }}
                     >
                       {docData.orgName || org.name}
                     </p>
                     {org.tagline && (
-                      <p className="font-sans text-[11px] text-stone-500 mt-0.5">
+                      <p className={`${kopFont.className} italic text-[11.5px] text-stone-500 mt-0.5`}>
                         {org.tagline}
                       </p>
                     )}
@@ -106,12 +114,12 @@ export const LetterPreview = forwardRef<HTMLDivElement, LetterPreviewProps>(
                   )}
                   <div className="flex-1 min-w-0">
                     {org.parentName && (
-                      <p className="font-sans text-[11px] font-medium text-stone-500 tracking-wide">
+                      <p className={`${kopFont.className} text-[11.5px] font-medium text-stone-500 tracking-wide`}>
                         {org.parentName}
                       </p>
                     )}
                     <h1
-                      className="font-sans text-xl sm:text-2xl font-bold tracking-tight leading-tight mt-0.5"
+                      className={`${kopFont.className} text-xl sm:text-2xl font-bold tracking-tight leading-tight mt-0.5`}
                       style={{ color: accent }}
                     >
                       {docData.orgName || org.name}
@@ -136,16 +144,21 @@ export const LetterPreview = forwardRef<HTMLDivElement, LetterPreviewProps>(
                   />
                 )}
                 {org.parentName && (
-                  <p className="font-serif text-xs tracking-wider text-stone-600">
+                  <p className={`${kopFont.className} text-xs tracking-wider text-stone-600`}>
                     {org.parentName}
                   </p>
                 )}
                 <h1
-                  className="font-serif text-2xl sm:text-[26px] font-bold tracking-tight leading-snug mt-0.5"
+                  className={`${kopFont.className} text-2xl sm:text-[26px] font-bold tracking-tight leading-snug mt-0.5`}
                   style={{ color: accent }}
                 >
                   {docData.orgName || org.name}
                 </h1>
+                {org.tagline && (
+                  <p className={`${kopFont.className} italic text-xs text-stone-600 mt-0.5`}>
+                    {org.tagline}
+                  </p>
+                )}
                 <p className="font-sans text-[11px] text-stone-500 mt-1">
                   {docData.orgAddress || org.address} · {docData.orgContact || `${org.phone} · ${org.email}`}
                 </p>
@@ -164,18 +177,18 @@ export const LetterPreview = forwardRef<HTMLDivElement, LetterPreviewProps>(
                   )}
                   <div className="flex-1 text-center">
                     {org.parentName && (
-                      <p className="font-serif text-sm font-medium tracking-wide text-stone-700 uppercase">
+                      <p className={`${kopFont.className} text-sm font-medium tracking-wide text-stone-700 uppercase`}>
                         {org.parentName}
                       </p>
                     )}
                     <h1
-                      className="font-serif text-[23px] sm:text-[25px] font-bold tracking-tight leading-tight uppercase"
+                      className={`${kopFont.className} text-[23px] sm:text-[25px] font-bold tracking-tight leading-tight uppercase`}
                       style={{ color: accent }}
                     >
                       {docData.orgName || org.name}
                     </h1>
                     {org.tagline && (
-                      <p className="font-serif italic text-xs text-stone-600 mt-0.5">
+                      <p className={`${kopFont.className} italic text-xs text-stone-600 mt-0.5`}>
                         {org.tagline}
                       </p>
                     )}
