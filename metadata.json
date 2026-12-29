@@ -1,0 +1,6 @@
+{
+  "name": "Naskah — Studio Surat & Kartu Ucapan",
+  "description": "Aplikasi template surat resmi dan tidak resmi multibahasa dengan tanda tangan digital, stempel instansi, nomor surat otomatis, undangan massal, ekspor PDF/Word, bagikan WhatsApp, kolaborasi real-time cloud, dan kartu ucapan digital elegan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
