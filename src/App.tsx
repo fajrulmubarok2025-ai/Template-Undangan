@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Bell, LogOut, Menu, Settings, WifiOff, X } from 'lucide-react';
+import { Bell, Lock, LogOut, Menu, Settings, WifiOff, X } from 'lucide-react';
 import { auth, generateSafeId, signInWithGoogle, signOutUser, testConnection } from './lib/firebase';
 import {
   addAuditLog,
@@ -72,6 +72,8 @@ import { NotificationDrawer } from './components/NotificationDrawer';
 import { CollaborationPanel } from './components/CollaborationPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { VerificationModal } from './components/VerificationModal';
+import { FamilyPhotoModal, FAMILY_PHOTO_URL } from './components/FamilyPhotoModal';
+import { PinLockGate, isPinLockEnabled } from './components/PinLockGate';
 
 const DEFAULT_PREFS: AppPreferences = {
   deviceViewMode: 'auto',
@@ -149,6 +151,9 @@ function NaskahWorkspace() {
   const [verifyModal, setVerifyModal] = useState<{ docId: string; letterNumber?: string } | null>(
     null
   );
+  const [familyPhotoOpen, setFamilyPhotoOpen] = useState(false);
+  const [pinEnabled, setPinEnabled] = useState<boolean>(() => isPinLockEnabled());
+  const [appLocked, setAppLocked] = useState<boolean>(() => isPinLockEnabled());
   const [prefs, setPrefs] = useState<AppPreferences>(() => loadSavedPrefs());
   const isOnline = useOnlineStatus();
 
@@ -799,6 +804,20 @@ function NaskahWorkspace() {
         {/* Zone 3: Primary Action + Compact Notification/Auth Controls */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
+            type="button"
+            onClick={() => setFamilyPhotoOpen(true)}
+            className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-[#D4AF37]/75 hover:ring-[#144535] hover:scale-105 transition-all shrink-0 focus:outline-none focus:ring-[#144535]"
+            title="Lihat foto keluarga"
+            aria-label="Buka foto keluarga"
+          >
+            <img
+              src={FAMILY_PHOTO_URL}
+              alt="Foto keluarga"
+              className="w-full h-full object-cover object-top"
+            />
+          </button>
+
+          <button
             onClick={() => setNotifOpen(true)}
             className="relative p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-lg transition-colors"
             aria-label="Notifikasi Pintar"
@@ -808,6 +827,18 @@ function NaskahWorkspace() {
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#8A6525]" />
             )}
           </button>
+
+          {pinEnabled && (
+            <button
+              type="button"
+              onClick={() => setAppLocked(true)}
+              className="p-2 text-stone-600 hover:text-[#144535] hover:bg-stone-200/60 rounded-lg transition-colors"
+              title="Kunci aplikasi"
+              aria-label="Kunci aplikasi"
+            >
+              <Lock className="w-[18px] h-[18px]" />
+            </button>
+          )}
 
           <button
             onClick={() => setSettingsOpen(true)}
@@ -1085,6 +1116,8 @@ function NaskahWorkspace() {
             docData.id
           );
         }}
+        onLockNow={() => setAppLocked(true)}
+        onPinStatusChange={(enabled) => setPinEnabled(enabled)}
       />
 
       {verifyModal && (
@@ -1095,6 +1128,10 @@ function NaskahWorkspace() {
           onClose={() => setVerifyModal(null)}
         />
       )}
+
+      <FamilyPhotoModal open={familyPhotoOpen} onClose={() => setFamilyPhotoOpen(false)} />
+
+      {appLocked && <PinLockGate onUnlocked={() => setAppLocked(false)} />}
 
       {/* Unobtrusive Offline Banner (PWA) */}
       {!isOnline && (

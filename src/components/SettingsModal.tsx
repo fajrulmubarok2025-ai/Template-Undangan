@@ -1,6 +1,29 @@
-import { X, Monitor, Smartphone, Laptop, Download, FolderArchive, RotateCcw, CheckCircle2, Share } from 'lucide-react';
+import { useState } from 'react';
+import {
+  X,
+  Monitor,
+  Smartphone,
+  Laptop,
+  Download,
+  FolderArchive,
+  RotateCcw,
+  CheckCircle2,
+  Share,
+  Lock,
+  Unlock,
+  RefreshCw,
+  ExternalLink,
+  ShieldCheck,
+} from 'lucide-react';
 import type { AppPreferences, DeviceViewMode, UiFontScale } from '../types';
 import { usePWAInstall } from '../hooks/usePWA';
+import {
+  CURRENT_APP_VERSION,
+  GITHUB_RELEASES_URL,
+  checkLatestApkRelease,
+  type ReleaseCheckResult,
+} from '../lib/appVersion';
+import { clearPin, isPinLockEnabled, savePin, verifyPin } from './PinLockGate';
 
 interface SettingsModalProps {
   open: boolean;
@@ -13,6 +36,8 @@ interface SettingsModalProps {
   onResetPrefs: () => void;
   onDownloadCurrentHtml: () => void;
   onDownloadArchiveHtml: () => void;
+  onLockNow?: () => void;
+  onPinStatusChange?: (enabled: boolean) => void;
 }
 
 const VIEW_MODES: { value: DeviceViewMode; label: string; desc: string; icon: typeof Monitor }[] = [
@@ -40,10 +65,95 @@ export function SettingsModal({
   onResetPrefs,
   onDownloadCurrentHtml,
   onDownloadArchiveHtml,
+  onLockNow,
+  onPinStatusChange,
 }: SettingsModalProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
+  // PIN lock state
+  const [pinEnabled, setPinEnabled] = useState<boolean>(() => isPinLockEnabled());
+  const [pinMode, setPinMode] = useState<'idle' | 'setup' | 'change' | 'disable'>('idle');
+  const [currentPinInput, setCurrentPinInput] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [confirmPinInput, setConfirmPinInput] = useState('');
+  const [pinFeedback, setPinFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+
+  // APK update checker state
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<ReleaseCheckResult | null>(null);
+
   if (!open) return null;
+
+  const resetPinForm = () => {
+    setPinMode('idle');
+    setCurrentPinInput('');
+    setNewPinInput('');
+    setConfirmPinInput('');
+  };
+
+  const handleSaveNewPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinFeedback(null);
+    setPinBusy(true);
+    try {
+      if (pinMode === 'change') {
+        const ok = await verifyPin(currentPinInput);
+        if (!ok) {
+          setPinFeedback({ type: 'err', text: 'PIN saat ini salah.' });
+          return;
+        }
+      }
+      if (!/^\d{4,6}$/.test(newPinInput)) {
+        setPinFeedback({ type: 'err', text: 'PIN harus berupa 4 sampai 6 angka.' });
+        return;
+      }
+      if (newPinInput !== confirmPinInput) {
+        setPinFeedback({ type: 'err', text: 'Konfirmasi PIN tidak cocok.' });
+        return;
+      }
+      await savePin(newPinInput);
+      setPinEnabled(true);
+      onPinStatusChange?.(true);
+      setPinFeedback({
+        type: 'ok',
+        text: pinMode === 'change' ? 'PIN berhasil diperbarui.' : 'Kunci PIN aktif di perangkat ini.',
+      });
+      resetPinForm();
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handleDisablePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinFeedback(null);
+    setPinBusy(true);
+    try {
+      const ok = await verifyPin(currentPinInput);
+      if (!ok) {
+        setPinFeedback({ type: 'err', text: 'PIN salah. Tidak dapat menonaktifkan kunci.' });
+        return;
+      }
+      clearPin();
+      setPinEnabled(false);
+      onPinStatusChange?.(false);
+      setPinFeedback({ type: 'ok', text: 'Kunci PIN telah dinonaktifkan.' });
+      resetPinForm();
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await checkLatestApkRelease();
+      setUpdateResult(res);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
@@ -184,6 +294,304 @@ export function SettingsModal({
               </div>
               <FolderArchive className="w-4 h-4 text-stone-600 shrink-0" />
             </button>
+          </div>
+
+          {/* Private App PIN Lock Section */}
+          <div className="pt-5 border-t border-stone-200 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-semibold text-stone-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#144535]" />
+                  Kunci PIN Privat Aplikasi
+                </h3>
+                <p className="text-xs text-stone-500 mt-0.5 leading-relaxed">
+                  Lindungi surat dan arsip pribadi di HP atau komputer dengan PIN 4–6 angka (tersimpan lokal dengan hash SHA-256).
+                </p>
+              </div>
+              <span
+                className={`shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-medium ${
+                  pinEnabled
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    : 'bg-stone-100 text-stone-600'
+                }`}
+              >
+                {pinEnabled ? 'Aktif' : 'Nonaktif'}
+              </span>
+            </div>
+
+            {pinFeedback && (
+              <p
+                className={`text-xs px-3 py-2 rounded-lg border ${
+                  pinFeedback.type === 'ok'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+                }`}
+              >
+                {pinFeedback.text}
+              </p>
+            )}
+
+            {pinMode === 'idle' && (
+              <div className="flex flex-wrap gap-2">
+                {!pinEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPinFeedback(null);
+                      setPinMode('setup');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    Aktifkan PIN
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onLockNow?.();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Kunci Sekarang
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinFeedback(null);
+                        setPinMode('change');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 transition-colors"
+                    >
+                      Ganti PIN
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinFeedback(null);
+                        setPinMode('disable');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-red-200 bg-red-50/70 text-red-700 rounded-lg hover:bg-red-50 transition-colors"
+                    >
+                      <Unlock className="w-3.5 h-3.5" />
+                      Nonaktifkan
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {(pinMode === 'setup' || pinMode === 'change') && (
+              <form
+                onSubmit={handleSaveNewPin}
+                className="bg-[#FAF9F6] border border-stone-200 rounded-xl p-4 space-y-3"
+              >
+                {pinMode === 'change' && (
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                      PIN Saat Ini
+                    </label>
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={currentPinInput}
+                      onChange={(e) => setCurrentPinInput(e.target.value.replace(/\D/g, ''))}
+                      placeholder="••••"
+                      className="w-full px-3 py-2 text-xs font-mono tracking-widest border border-stone-300 rounded-lg bg-white focus:outline-none focus:border-[#144535]"
+                    />
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                      PIN Baru (4–6 angka)
+                    </label>
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={newPinInput}
+                      onChange={(e) => setNewPinInput(e.target.value.replace(/\D/g, ''))}
+                      placeholder="••••"
+                      className="w-full px-3 py-2 text-xs font-mono tracking-widest border border-stone-300 rounded-lg bg-white focus:outline-none focus:border-[#144535]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                      Ulangi PIN Baru
+                    </label>
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={confirmPinInput}
+                      onChange={(e) => setConfirmPinInput(e.target.value.replace(/\D/g, ''))}
+                      placeholder="••••"
+                      className="w-full px-3 py-2 text-xs font-mono tracking-widest border border-stone-300 rounded-lg bg-white focus:outline-none focus:border-[#144535]"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={resetPinForm}
+                    className="px-3 py-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={pinBusy}
+                    className="px-4 py-1.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50"
+                  >
+                    Simpan PIN
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {pinMode === 'disable' && (
+              <form
+                onSubmit={handleDisablePin}
+                className="bg-[#FAF9F6] border border-red-200/80 rounded-xl p-4 space-y-3"
+              >
+                <div>
+                  <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                    Masukkan PIN saat ini untuk menonaktifkan kunci
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={currentPinInput}
+                    onChange={(e) => setCurrentPinInput(e.target.value.replace(/\D/g, ''))}
+                    placeholder="••••"
+                    className="w-full px-3 py-2 text-xs font-mono tracking-widest border border-stone-300 rounded-lg bg-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={resetPinForm}
+                    className="px-3 py-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={pinBusy}
+                    className="px-4 py-1.5 text-xs font-medium bg-red-700 text-white rounded-lg hover:bg-red-800 disabled:opacity-50"
+                  >
+                    Nonaktifkan PIN
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* App Version & GitHub Releases APK Update Checker */}
+          <div className="pt-5 border-t border-stone-200 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-semibold text-stone-900">
+                  Versi Aplikasi &amp; Pembaruan APK
+                </h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Versi terpasang:{' '}
+                  <span className="font-mono font-semibold text-stone-800">
+                    v{CURRENT_APP_VERSION}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={checkingUpdate}
+                onClick={() => {
+                  void handleCheckUpdate();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 disabled:opacity-50 transition-colors shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                {checkingUpdate ? 'Memeriksa...' : 'Cek Pembaruan'}
+              </button>
+            </div>
+
+            {updateResult?.status === 'update-available' && (
+              <div className="bg-[#ECF2EE] border border-[#144535]/25 rounded-xl p-4 space-y-2.5">
+                <p className="text-xs font-semibold text-[#144535]">
+                  Pembaruan tersedia: v{updateResult.latestVersion}
+                </p>
+                <p className="text-[11px] text-stone-700 leading-relaxed">
+                  Pasang langsung di atas aplikasi lama tanpa perlu menghapus versi sebelumnya.
+                </p>
+                <a
+                  href={updateResult.apkDownloadUrl || updateResult.releaseUrl || GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Unduh APK Terbaru
+                </a>
+              </div>
+            )}
+
+            {updateResult?.status === 'up-to-date' && (
+              <div className="flex items-center justify-between gap-2 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  Aplikasi sudah versi terbaru (v{updateResult.latestVersion}).
+                </span>
+                {updateResult.apkDownloadUrl && (
+                  <a
+                    href={updateResult.apkDownloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold underline underline-offset-2 shrink-0"
+                  >
+                    Unduh APK
+                  </a>
+                )}
+              </div>
+            )}
+
+            {updateResult?.status === 'no-release' && (
+              <div className="text-xs text-stone-600 bg-[#FAF9F6] border border-stone-200 rounded-xl px-4 py-3 space-y-1.5">
+                <p>Belum ada rilis APK publik yang diterbitkan di GitHub Releases.</p>
+                <a
+                  href={updateResult.releaseUrl || GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#144535] font-medium hover:underline"
+                >
+                  Buka halaman GitHub Releases
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            )}
+
+            {updateResult?.status === 'error' && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                Gagal memeriksa pembaruan. Pastikan koneksi internet aktif atau buka{' '}
+                <a
+                  href={GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-medium"
+                >
+                  GitHub Releases
+                </a>
+                .
+              </p>
+            )}
           </div>
 
           {/* PWA Install App Section */}

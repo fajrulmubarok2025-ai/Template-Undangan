@@ -5,6 +5,9 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -30,21 +33,50 @@ jobs:
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
           echo "Using Android SDK at: $SDK_DIR"
-          ls -la "$SDK_DIR"
           if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+
+      - name: Cache persistent debug keystore (enables in-place updates without uninstalling)
+        id: cache-keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: naskah-debug-keystore-v1
+
+      - name: Ensure consistent debug keystore exists
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -storetype PKCS12 \
+              -keystore ~/.android/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10950 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
       - name: Install web dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Build web app
-        run: npm run build
+      - name: Build web app & prune unused raw attachments
+        env:
+          VITE_APP_VERSION: "1.0.${{ github.run_number }}"
+        run: |
+          npm run build
+          rm -rf dist/assets/aistudio
+          du -sh dist/
 
       - name: Install Capacitor 7 (Android)
         run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
-      - name: Initialize and sync Android project
+      - name: Initialize, sync, apply custom icon & bump version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
@@ -52,17 +84,76 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           npx cap sync android
 
+          # Apply custom Naskah launcher icons (all densities + adaptive icon XML)
+          if [ -d "android-res" ]; then
+            rm -f android/app/src/main/res/drawable/ic_launcher_background.xml \
+                  android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml \
+                  android/app/src/main/res/drawable-*/ic_launcher_background.xml
+            cp -rf android-res/* android/app/src/main/res/
+          fi
+
+          # Auto-increment versionCode & versionName so Android allows in-place updates
+          VERSION_CODE=$((RUN_NUMBER + 1))
+          VERSION_NAME="1.0.${RUN_NUMBER}"
+          sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode ${VERSION_CODE}/" android/app/build.gradle
+          sed -i -E "s/versionName[[:space:]]+\"[^\"]+\"/versionName \"${VERSION_NAME}\"/" android/app/build.gradle
+          echo "Configured APK version: versionCode=${VERSION_CODE}, versionName=${VERSION_NAME}"
+          grep -E "applicationId|versionCode|versionName" android/app/build.gradle
+
       - name: Grant execute permission for gradlew
         working-directory: ./android
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        working-directory: ./android
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Build and sign APK (uses secret release keystore when configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p out-apk
+          OUT_NAME="out-apk/Naskah-v1.0.${RUN_NUMBER}.apk"
+
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "Signing release APK with repository secret keystore..."
+            echo "$KEYSTORE_B64" | base64 -d > android/app/release.keystore
+            (cd android && ./gradlew assembleRelease --no-daemon)
+
+            BUILD_TOOLS=$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)
+            ZIPALIGN="$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign"
+            APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner"
+            UNSIGNED=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+
+            "$ZIPALIGN" -f 4 "$UNSIGNED" "out-apk/aligned.apk"
+            "$APKSIGNER" sign \
+              --ks android/app/release.keystore \
+              --ks-pass "pass:$KEYSTORE_PASS" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --key-pass "pass:${KEY_PASS:-$KEYSTORE_PASS}" \
+              --out "$OUT_NAME" \
+              "out-apk/aligned.apk"
+            rm -f out-apk/aligned.apk android/app/release.keystore
+          else
+            echo "Signing APK with cached persistent debug keystore..."
+            (cd android && ./gradlew assembleDebug --no-daemon)
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$OUT_NAME"
+          fi
+
+          ls -lh out-apk/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Naskah-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: out-apk/*.apk
           retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Naskah v1.0.${{ github.run_number }}
+          files: out-apk/*.apk
+          make_latest: "true"
+          generate_release_notes: true

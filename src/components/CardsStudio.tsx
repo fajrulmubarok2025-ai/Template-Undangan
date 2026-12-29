@@ -20,7 +20,13 @@ import type {
   SupportedLang,
 } from '../types';
 import { GreetingCardPreview } from './GreetingCardPreview';
-import { exportNodeToPdf, exportNodeToPng, shareNodeToWhatsApp } from '../lib/exportUtils';
+import {
+  exportDualCardCombinedPng,
+  exportDualCardPdf,
+  exportNodeToPdf,
+  exportNodeToPng,
+  shareNodeToWhatsApp,
+} from '../lib/exportUtils';
 
 interface CardsStudioProps {
   docData: NaskahDocument;
@@ -49,6 +55,7 @@ export function CardsStudio({
   const [isEnvelopeOpen, setIsEnvelopeOpen] = useState(true);
   const [isFlipped, setIsFlipped] = useState(false);
   const exportCardRef = useRef<HTMLDivElement | null>(null);
+  const exportCardBackRef = useRef<HTMLDivElement | null>(null);
 
   const visibleThemes = CARD_THEMES.filter((t) => filter === 'all' || t.category === filter);
   const activeTheme = getCardTheme(docData.cardThemeId);
@@ -98,6 +105,44 @@ export function CardsStudio({
     try {
       await exportNodeToPdf(exportCardRef.current, docData.cardHeading || 'kartu-ucapan', 'landscape');
       onNotify('PDF Kartu Diunduh', 'Kartu ucapan berhasil diekspor sebagai PDF lanskap.', 'export');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportDualPdf = async () => {
+    if (!exportCardRef.current || !exportCardBackRef.current) return;
+    setBusy(true);
+    try {
+      await exportDualCardPdf(
+        exportCardRef.current,
+        exportCardBackRef.current,
+        docData.cardHeading || 'kartu-ucapan'
+      );
+      onNotify(
+        'PDF 2 Sisi Diunduh',
+        'Halaman 1 berisi sisi depan dan halaman 2 berisi sisi belakang kartu.',
+        'export'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportDualPng = async () => {
+    if (!exportCardRef.current || !exportCardBackRef.current) return;
+    setBusy(true);
+    try {
+      await exportDualCardCombinedPng(
+        exportCardRef.current,
+        exportCardBackRef.current,
+        docData.cardHeading || 'kartu-ucapan'
+      );
+      onNotify(
+        'Gambar 2 Sisi Diunduh',
+        'Sisi depan dan belakang digabung rapi dalam satu gambar PNG.',
+        'export'
+      );
     } finally {
       setBusy(false);
     }
@@ -380,12 +425,13 @@ export function CardsStudio({
             </div>
           </div>
 
-          {/* Dedicated clean off-screen front face for crisp PNG/PDF/WA exports */}
+          {/* Dedicated clean off-screen front & back faces for crisp PNG/PDF/WA exports */}
           <div
-            className="fixed -left-[9999px] top-0 w-[760px] pointer-events-none"
+            className="fixed -left-[9999px] top-0 w-[760px] pointer-events-none space-y-6"
             aria-hidden="true"
           >
             <GreetingCardPreview ref={exportCardRef} docData={docData} org={org} side="front" />
+            <GreetingCardPreview ref={exportCardBackRef} docData={docData} org={org} side="back" />
           </div>
 
           {/* Export & WhatsApp Sharing Strip */}
@@ -406,6 +452,24 @@ export function CardsStudio({
               >
                 <FileText className="w-3.5 h-3.5" />
                 Unduh PDF
+              </button>
+              <button
+                onClick={handleExportDualPng}
+                disabled={busy}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium border border-[#144535]/35 bg-[#ECF2EE]/60 text-[#144535] rounded-lg hover:bg-[#ECF2EE] disabled:opacity-50 transition-colors whitespace-nowrap"
+                title="Gabungkan sisi depan dan belakang dalam satu berkas PNG"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                PNG (2 Sisi)
+              </button>
+              <button
+                onClick={handleExportDualPdf}
+                disabled={busy}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium border border-[#144535]/35 bg-[#ECF2EE]/60 text-[#144535] rounded-lg hover:bg-[#ECF2EE] disabled:opacity-50 transition-colors whitespace-nowrap"
+                title="PDF lanskap 2 halaman (depan & belakang)"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                PDF (2 Sisi)
               </button>
               <button
                 onClick={handleShareWa.bind(null, 'image')}

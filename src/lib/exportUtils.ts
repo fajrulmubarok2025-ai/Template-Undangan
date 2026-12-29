@@ -70,6 +70,70 @@ export async function exportNodeToPdf(
   pdf.save(`${sanitizeFilename(filename)}.pdf`);
 }
 
+export async function exportDualCardPdf(
+  frontNode: HTMLElement,
+  backNode: HTMLElement,
+  filename: string
+): Promise<void> {
+  const [frontUrl, backUrl] = await Promise.all([
+    renderNodeToPngDataUrl(frontNode, 2.2),
+    renderNodeToPngDataUrl(backNode, 2.2),
+  ]);
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+
+  const placeCentered = (dataUrl: string) => {
+    const props = pdf.getImageProperties(dataUrl);
+    const ratio = Math.min(pageW / props.width, pageH / props.height);
+    const w = props.width * ratio;
+    const h = props.height * ratio;
+    pdf.addImage(dataUrl, 'PNG', (pageW - w) / 2, (pageH - h) / 2, w, h);
+  };
+
+  placeCentered(frontUrl);
+  pdf.addPage('a4', 'landscape');
+  placeCentered(backUrl);
+  pdf.save(`${sanitizeFilename(filename)}-2-sisi.pdf`);
+}
+
+export async function exportDualCardCombinedPng(
+  frontNode: HTMLElement,
+  backNode: HTMLElement,
+  filename: string
+): Promise<string> {
+  const [frontUrl, backUrl] = await Promise.all([
+    renderNodeToPngDataUrl(frontNode, 2),
+    renderNodeToPngDataUrl(backNode, 2),
+  ]);
+  const loadImg = (src: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  const [frontImg, backImg] = await Promise.all([loadImg(frontUrl), loadImg(backUrl)]);
+
+  const pad = 48;
+  const gap = 36;
+  const cardW = Math.max(frontImg.width, backImg.width);
+  const cardH = Math.max(frontImg.height, backImg.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = cardW + pad * 2;
+  canvas.height = cardH * 2 + gap + pad * 2;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#ECEAE4';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(frontImg, pad, pad, cardW, cardH);
+    ctx.drawImage(backImg, pad, pad + cardH + gap, cardW, cardH);
+  }
+  const combinedUrl = canvas.toDataURL('image/png');
+  saveAs(combinedUrl, `${sanitizeFilename(filename)}-2-sisi.png`);
+  return combinedUrl;
+}
+
 export async function buildDocxBlob(
   docData: NaskahDocument,
   org: OrganizationProfile,

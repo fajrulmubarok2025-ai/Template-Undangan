@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  CalendarPlus,
   Download,
   FilePlus2,
   Plus,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { saveAs } from 'file-saver';
 import type {
@@ -16,6 +18,7 @@ import type {
   NaskahDocument,
 } from '../types';
 import { generateSafeId } from '../lib/firebase';
+import { downloadAgendaIcsReminder } from '../lib/icsUtils';
 
 interface AgendaPanelProps {
   entries: MailRegisterEntry[];
@@ -56,6 +59,41 @@ export function AgendaPanel({
   const [status, setStatus] = useState<MailRegisterStatus>('baru');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const [reminderEntry, setReminderEntry] = useState<MailRegisterEntry | null>(null);
+  const [remDate, setRemDate] = useState(new Date().toISOString().slice(0, 10));
+  const [remTime, setRemTime] = useState('09:00');
+  const [remAlarm, setRemAlarm] = useState(60);
+  const [remNote, setRemNote] = useState('');
+
+  const openReminderModal = (entry: MailRegisterEntry) => {
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(entry.dateText)
+      ? entry.dateText
+      : new Date().toISOString().slice(0, 10);
+    setReminderEntry(entry);
+    setRemDate(validDate);
+    setRemTime('09:00');
+    setRemAlarm(60);
+    setRemNote(entry.notes || '');
+  };
+
+  const handleDownloadIcs = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reminderEntry) return;
+    downloadAgendaIcsReminder({
+      entry: reminderEntry,
+      reminderDate: remDate,
+      reminderTime: remTime,
+      reminderNote: remNote.trim(),
+      alarmMinutesBefore: remAlarm,
+    });
+    onNotify(
+      'Pengingat Kalender Diunduh',
+      `Berkas .ics untuk "${reminderEntry.subject}" siap dibuka di Google Calendar / Kalender HP.`,
+      'export'
+    );
+    setReminderEntry(null);
+  };
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -521,14 +559,26 @@ export function AgendaPanel({
                       </select>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => onDeleteEntry(entry.id)}
-                        className="p-1.5 text-stone-400 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors"
-                        title="Hapus entri"
-                        aria-label={`Hapus ${entry.subject}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openReminderModal(entry)}
+                          className="p-1.5 text-stone-500 hover:text-[#144535] hover:bg-[#ECF2EE] rounded-md transition-colors"
+                          title="Tambah pengingat kalender (.ics)"
+                          aria-label={`Pengingat kalender untuk ${entry.subject}`}
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteEntry(entry.id)}
+                          className="p-1.5 text-stone-400 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors"
+                          title="Hapus entri"
+                          aria-label={`Hapus ${entry.subject}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -537,6 +587,117 @@ export function AgendaPanel({
           </div>
         )}
       </div>
+
+      {/* Calendar Reminder (.ics) Modal */}
+      {reminderEntry && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => setReminderEntry(null)}
+        >
+          <form
+            onSubmit={handleDownloadIcs}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xl"
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200">
+              <div className="min-w-0 pr-3">
+                <h3 className="font-serif text-xl font-semibold text-stone-900">
+                  Pengingat Kalender (.ics)
+                </h3>
+                <p className="text-xs text-stone-500 truncate mt-0.5">{reminderEntry.subject}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReminderEntry(null)}
+                className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-100 rounded-lg"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                    Tanggal Acara / Batas
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={remDate}
+                    onChange={(e) => setRemDate(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                    Jam Pengingat
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={remTime}
+                    onChange={(e) => setRemTime(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                  Alarm Notifikasi Sebelumnya
+                </label>
+                <select
+                  value={remAlarm}
+                  onChange={(e) => setRemAlarm(Number(e.target.value))}
+                  className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg bg-white focus:outline-none focus:border-[#144535]"
+                >
+                  <option value={15}>15 menit sebelumnya</option>
+                  <option value={30}>30 menit sebelumnya</option>
+                  <option value={60}>1 jam sebelumnya</option>
+                  <option value={180}>3 jam sebelumnya</option>
+                  <option value={1440}>1 hari sebelumnya</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                  Catatan Disposisi / Pengingat (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={remNote}
+                  onChange={(e) => setRemNote(e.target.value)}
+                  placeholder="Contoh: Bawa salinan surat dan stempel resmi"
+                  className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535] resize-none"
+                />
+              </div>
+
+              <p className="text-[11px] text-stone-500 leading-relaxed">
+                Berkas <strong>.ics</strong> kompatibel dengan Google Calendar, Apple Calendar, dan kalender bawaan HP Android maupun komputer.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-[#FAF9F6] border-t border-stone-200">
+              <button
+                type="button"
+                onClick={() => setReminderEntry(null)}
+                className="px-3.5 py-2 text-xs font-medium text-stone-600 hover:text-stone-900"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors"
+              >
+                <CalendarPlus className="w-3.5 h-3.5" />
+                Unduh .ics
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
