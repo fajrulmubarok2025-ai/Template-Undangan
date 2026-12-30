@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BookmarkCheck, Search, Trash2 } from 'lucide-react';
+import { ArrowRight, BookmarkCheck, Search, Star, Trash2 } from 'lucide-react';
 import { LETTER_TEMPLATES } from '../data/templates';
 import { LANGUAGES } from '../lib/i18n';
 import type { CustomTemplate, LetterTemplate, SupportedLang } from '../types';
@@ -7,6 +7,8 @@ import type { CustomTemplate, LetterTemplate, SupportedLang } from '../types';
 interface TemplatesGalleryProps {
   currentLang: SupportedLang;
   customTemplates: CustomTemplate[];
+  favoriteIds?: string[];
+  onToggleFavorite?: (templateId: string) => void;
   onSelectTemplate: (template: LetterTemplate, lang: SupportedLang) => void;
   onSelectCustomTemplate: (tpl: CustomTemplate) => void;
   onDeleteCustomTemplate: (tplId: string) => void;
@@ -16,32 +18,48 @@ interface TemplatesGalleryProps {
 export function TemplatesGallery({
   currentLang,
   customTemplates,
+  favoriteIds = [],
+  onToggleFavorite,
   onSelectTemplate,
   onSelectCustomTemplate,
   onDeleteCustomTemplate,
   onOpenCards,
 }: TemplatesGalleryProps) {
-  const [filter, setFilter] = useState<'all' | 'official' | 'unofficial'>('all');
+  const [filter, setFilter] = useState<'all' | 'fav' | 'official' | 'unofficial'>('all');
   const [previewLang, setPreviewLang] = useState<SupportedLang>(currentLang);
   const [search, setSearch] = useState('');
 
+  const favSet = new Set(favoriteIds);
   const filtered = LETTER_TEMPLATES.filter((t) => {
-    const matchCat = filter === 'all' || t.category === filter;
+    const matchCat =
+      filter === 'all'
+        ? true
+        : filter === 'fav'
+        ? favSet.has(t.id)
+        : t.category === filter;
     const lbl = t.labels[previewLang] || t.labels.id;
+    const content = t.content[previewLang] || t.content.id;
     const q = search.trim().toLowerCase();
     const matchSearch =
       !q ||
       lbl.name.toLowerCase().includes(q) ||
-      lbl.description.toLowerCase().includes(q);
+      lbl.description.toLowerCase().includes(q) ||
+      lbl.badge.toLowerCase().includes(q) ||
+      content.title.toLowerCase().includes(q) ||
+      content.defaultLetterCode.toLowerCase().includes(q);
     return matchCat && matchSearch;
-  });
+  }).sort((a, b) => Number(favSet.has(b.id)) - Number(favSet.has(a.id)));
+
+  const officialCount = LETTER_TEMPLATES.filter((t) => t.category === 'official').length;
+  const unofficialCount = LETTER_TEMPLATES.filter((t) => t.category === 'unofficial').length;
+  const favCount = LETTER_TEMPLATES.filter((t) => favSet.has(t.id)).length;
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-stone-200 pb-6">
         <div>
           <p className="text-xs font-medium text-stone-500 tracking-wide">
-            Pustaka Naskah · 5 Bahasa Tersedia
+            Pustaka Naskah · {LETTER_TEMPLATES.length} Template Siap Edit · 5 Bahasa
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-stone-900 mt-1 text-balance">
             Template Surat Resmi &amp; Tidak Resmi
@@ -58,12 +76,13 @@ export function TemplatesGallery({
               className="pl-9 pr-3 py-2 text-xs bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535] w-48"
             />
           </div>
-          <div className="flex items-center gap-1 p-1 bg-stone-200/70 rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-stone-200/70 rounded-lg">
             {(
               [
-                ['all', 'Semua'],
-                ['official', 'Resmi'],
-                ['unofficial', 'Tidak Resmi'],
+                ['all', `Semua (${LETTER_TEMPLATES.length})`],
+                ...(favCount > 0 ? ([['fav', `Favorit (${favCount})`]] as const) : []),
+                ['official', `Resmi (${officialCount})`],
+                ['unofficial', `Tidak Resmi (${unofficialCount})`],
               ] as const
             ).map(([val, label]) => (
               <button
@@ -188,12 +207,27 @@ export function TemplatesGallery({
               className="bg-white border border-stone-200 rounded-xl p-6 flex flex-col justify-between hover:border-[#144535]/50 transition-colors"
             >
               <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs text-stone-500">
-                  <span className="font-medium text-[#144535]">{lbl.badge}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono">{content.defaultLetterCode}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{previewLang.toUpperCase()}</span>
+                <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-medium text-[#144535] truncate">{lbl.badge}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono">{content.defaultLetterCode}</span>
+                  </div>
+                  {onToggleFavorite && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavorite(tpl.id)}
+                      className={`p-1.5 rounded-md transition-colors shrink-0 ${
+                        favSet.has(tpl.id)
+                          ? 'text-amber-500 hover:bg-amber-50'
+                          : 'text-stone-300 hover:text-amber-500 hover:bg-stone-100'
+                      }`}
+                      title={favSet.has(tpl.id) ? 'Hapus dari favorit' : 'Tandai favorit'}
+                      aria-label={favSet.has(tpl.id) ? 'Hapus dari favorit' : 'Tandai favorit'}
+                    >
+                      <Star className={`w-4 h-4 ${favSet.has(tpl.id) ? 'fill-current' : ''}`} />
+                    </button>
+                  )}
                 </div>
                 <h2
                   dir={isRtl ? 'rtl' : 'ltr'}

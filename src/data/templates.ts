@@ -1,5 +1,6 @@
 import type { LetterTemplate, OrganizationProfile, NaskahDocument } from '../types';
 import { formatLocalizedDate } from '../lib/i18n';
+import { EXTRA_LETTER_TEMPLATES } from './extraTemplates';
 
 export const DEFAULT_ORG_EMBLEM_URL = '/src/assets/images/default_org_emblem_1798566022535.jpg';
 
@@ -568,6 +569,7 @@ Segala usaha gigih dan kesabaran anda akhirnya membuahkan hasil yang manis. Semo
       },
     },
   },
+  ...EXTRA_LETTER_TEMPLATES,
 ];
 
 export function createInitialDocumentFromTemplate(

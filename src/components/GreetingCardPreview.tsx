@@ -11,15 +11,23 @@ interface GreetingCardPreviewProps {
   side?: 'front' | 'back';
 }
 
+function isLightHexColor(hex: string): boolean {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.6;
+}
+
 export const GreetingCardPreview = forwardRef<HTMLDivElement, GreetingCardPreviewProps>(
   ({ docData, org, compact = false, side = 'front' }, ref) => {
     const theme = getCardTheme(docData.cardThemeId);
     const langMeta = getLangMeta(docData.language);
     const isRtl = langMeta.dir === 'rtl';
     const accent = docData.cardAccentColor || theme.accentColor;
-    const hasLightPaper = Boolean(
-      theme.id === 'wedding_olive' || theme.id === 'celebration_sage'
-    );
+    const hasLightPaper = isLightHexColor(theme.bgColor);
     const logoSrc = org.logoDataUrl || (org.showDefaultCrest ? DEFAULT_ORG_EMBLEM_URL : '');
 
     if (side === 'back') {
@@ -90,7 +98,7 @@ export const GreetingCardPreview = forwardRef<HTMLDivElement, GreetingCardPrevie
                 <div className="space-y-1.5">
                   <p
                     className="text-[10px] font-sans uppercase tracking-[0.18em] font-semibold"
-                    style={{ color: theme.bgColor === '#F8F5EE' ? '#144535' : accent }}
+                    style={{ color: hasLightPaper ? '#144535' : accent }}
                   >
                     Detail Acara
                   </p>
@@ -183,9 +191,17 @@ export const GreetingCardPreview = forwardRef<HTMLDivElement, GreetingCardPrevie
           />
         )}
 
-        {/* Bespoke vector double/ornate borders for pure CSS themes */}
+        {/* Bespoke vector double/ornate borders & soft vignette for pure CSS themes */}
         {!theme.imageUrl && (
           <>
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: hasLightPaper
+                  ? 'radial-gradient(circle at 30% 20%, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 65%), radial-gradient(circle at 80% 85%, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0) 60%)'
+                  : 'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 58%), radial-gradient(circle at 82% 85%, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 62%)',
+              }}
+            />
             <div
               className="absolute inset-4 pointer-events-none"
               style={{ border: `1px solid ${accent}`, opacity: 0.65 }}

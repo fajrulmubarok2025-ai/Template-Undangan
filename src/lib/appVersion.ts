@@ -6,7 +6,7 @@ export const CURRENT_APP_VERSION: string =
   (import.meta.env.VITE_APP_VERSION as string | undefined)?.trim() || '1.0.0';
 
 export interface ReleaseCheckResult {
-  status: 'up-to-date' | 'update-available' | 'no-release' | 'error';
+  status: 'up-to-date' | 'update-available' | 'no-release' | 'rate-limited' | 'error';
   currentVersion: string;
   latestVersion?: string;
   releaseUrl?: string;
@@ -42,6 +42,7 @@ export async function checkLatestApkRelease(): Promise<ReleaseCheckResult> {
   try {
     const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
       headers: { Accept: 'application/vnd.github+json' },
+      cache: 'no-store',
     });
     if (res.status === 404) {
       return {
@@ -50,8 +51,19 @@ export async function checkLatestApkRelease(): Promise<ReleaseCheckResult> {
         releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
       };
     }
+    if (res.status === 403 || res.status === 429) {
+      return {
+        status: 'rate-limited',
+        currentVersion: CURRENT_APP_VERSION,
+        releaseUrl: GITHUB_RELEASES_URL,
+      };
+    }
     if (!res.ok) {
-      return { status: 'error', currentVersion: CURRENT_APP_VERSION };
+      return {
+        status: 'error',
+        currentVersion: CURRENT_APP_VERSION,
+        releaseUrl: GITHUB_RELEASES_URL,
+      };
     }
     const data = (await res.json()) as {
       tag_name?: string;

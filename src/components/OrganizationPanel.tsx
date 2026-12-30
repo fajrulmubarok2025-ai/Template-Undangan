@@ -86,7 +86,7 @@ export function OrganizationPanel({
           className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 transition-colors whitespace-nowrap"
         >
           <Save className="w-4 h-4" />
-          {saving ? 'Menyimpan...' : isSignedIn ? 'Simpan ke Cloud' : 'Terapkan Profil'}
+          {saving ? 'Menyimpan...' : 'Simpan Profil'}
         </button>
       </div>
 

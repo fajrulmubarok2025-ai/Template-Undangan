@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck, X, CheckCircle2, AlertCircle, Lock, Loader2, ExternalLink } from 'lucide-react';
 import type { NaskahDocument } from '../types';
-import { fetchDocumentForVerification } from '../lib/cloudStore';
 import { buildVerificationUrl, generateQrDataUrl } from './QrCodeBadge';
 
 interface VerificationModalProps {
@@ -38,20 +37,12 @@ export function VerificationModal({
       })
       .catch(() => {});
 
-    fetchDocumentForVerification(docId)
-      .then((remote) => {
-        if (!active) return;
-        if (remote) {
-          setVerifiedDoc(remote);
-        } else if (localDoc && localDoc.id === docId) {
-          setVerifiedDoc(localDoc);
-        } else {
-          setVerifiedDoc(null);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    if (localDoc && localDoc.id === docId) {
+      setVerifiedDoc(localDoc);
+    } else {
+      setVerifiedDoc(null);
+    }
+    setLoading(false);
 
     return () => {
       active = false;
@@ -164,7 +155,7 @@ export function VerificationModal({
               <div className="text-xs text-amber-950 space-y-1">
                 <p className="font-semibold">Dokumen Belum Dapat Diakses</p>
                 <p className="text-amber-800 leading-relaxed">
-                  Pastikan dokumen sudah disimpan ke Cloud dan tautan berbagi diaktifkan oleh pemilik surat, atau masuk dengan akun yang memiliki akses.
+                  Pastikan dokumen sudah disimpan di perangkat ini dengan tombol Simpan agar dapat diverifikasi.
                 </p>
                 {letterNumber && (
                   <p className="font-mono text-[11px] pt-1 text-amber-900">

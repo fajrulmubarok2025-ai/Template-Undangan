@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ExternalLink,
   ShieldCheck,
+  Upload,
 } from 'lucide-react';
 import type { AppPreferences, DeviceViewMode, UiFontScale } from '../types';
 import { usePWAInstall } from '../hooks/usePWA';
@@ -36,6 +37,8 @@ interface SettingsModalProps {
   onResetPrefs: () => void;
   onDownloadCurrentHtml: () => void;
   onDownloadArchiveHtml: () => void;
+  onExportBackupJson?: () => void;
+  onImportBackupJson?: (file: File) => Promise<string>;
   onLockNow?: () => void;
   onPinStatusChange?: (enabled: boolean) => void;
 }
@@ -65,10 +68,20 @@ export function SettingsModal({
   onResetPrefs,
   onDownloadCurrentHtml,
   onDownloadArchiveHtml,
+  onExportBackupJson,
+  onImportBackupJson,
   onLockNow,
   onPinStatusChange,
 }: SettingsModalProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const isNativeApk = Boolean(
+    typeof window !== 'undefined' &&
+      (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+  );
+
+  // Backup/Restore JSON state
+  const [backupFeedback, setBackupFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [importingBackup, setImportingBackup] = useState(false);
 
   // PIN lock state
   const [pinEnabled, setPinEnabled] = useState<boolean>(() => isPinLockEnabled());
@@ -177,33 +190,35 @@ export function SettingsModal({
         </div>
 
         <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto studio-scroll">
-          {/* Device Viewport Mode */}
-          <div className="space-y-2.5">
-            <label className="block text-xs font-semibold text-stone-900">
-              Tampilan Perangkat (HP / Komputer)
-            </label>
-            <div className="grid grid-cols-3 gap-2.5">
-              {VIEW_MODES.map((m) => {
-                const Icon = m.icon;
-                const active = prefs.deviceViewMode === m.value;
-                return (
-                  <button
-                    key={m.value}
-                    onClick={() => onChangePrefs({ deviceViewMode: m.value })}
-                    className={`p-3 rounded-xl border text-left transition-colors ${
-                      active
-                        ? 'border-[#144535] bg-[#ECF2EE]/60 text-[#144535]'
-                        : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 mb-2" />
-                    <p className="text-xs font-semibold">{m.label}</p>
-                    <p className="text-[10.5px] opacity-75 mt-0.5">{m.desc}</p>
-                  </button>
-                );
-              })}
+          {/* Device Viewport Mode (hidden inside native APK where layout auto-fits phone) */}
+          {!isNativeApk && (
+            <div className="space-y-2.5">
+              <label className="block text-xs font-semibold text-stone-900">
+                Tampilan Perangkat (HP / Komputer)
+              </label>
+              <div className="grid grid-cols-3 gap-2.5">
+                {VIEW_MODES.map((m) => {
+                  const Icon = m.icon;
+                  const active = prefs.deviceViewMode === m.value;
+                  return (
+                    <button
+                      key={m.value}
+                      onClick={() => onChangePrefs({ deviceViewMode: m.value })}
+                      className={`p-3 rounded-xl border text-left transition-colors ${
+                        active
+                          ? 'border-[#144535] bg-[#ECF2EE]/60 text-[#144535]'
+                          : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 mb-2" />
+                      <p className="text-xs font-semibold">{m.label}</p>
+                      <p className="text-[10.5px] opacity-75 mt-0.5">{m.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Preview Zoom Scale */}
           <div className="space-y-2.5">
@@ -294,6 +309,76 @@ export function SettingsModal({
               </div>
               <FolderArchive className="w-4 h-4 text-stone-600 shrink-0" />
             </button>
+
+            {(onExportBackupJson || onImportBackupJson) && (
+              <div className="pt-3 border-t border-stone-100 space-y-2.5">
+                <p className="text-xs font-semibold text-stone-900">
+                  Cadangan &amp; Pulihkan Semua Data (.json)
+                </p>
+                <p className="text-[11px] text-stone-500 leading-relaxed">
+                  Simpan seluruh arsip surat, kartu, agenda, profil instansi, template kustom, dan favorit ke satu berkas yang bisa dipulihkan kembali saat ganti HP atau pasang ulang APK.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {onExportBackupJson && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onExportBackupJson();
+                        setBackupFeedback({
+                          type: 'ok',
+                          text: 'Berkas cadangan JSON berhasil diunduh.',
+                        });
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-medium bg-white border border-[#144535]/40 text-[#144535] rounded-lg hover:bg-[#ECF2EE]/60 transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Ekspor Cadangan
+                    </button>
+                  )}
+                  {onImportBackupJson && (
+                    <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-medium bg-white border border-stone-300 text-stone-800 rounded-lg hover:bg-stone-50 transition-colors cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{importingBackup ? 'Memulihkan...' : 'Pulihkan Data'}</span>
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        className="sr-only"
+                        disabled={importingBackup}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          setImportingBackup(true);
+                          setBackupFeedback(null);
+                          try {
+                            const msg = await onImportBackupJson(file);
+                            setBackupFeedback({ type: 'ok', text: msg });
+                          } catch (err) {
+                            setBackupFeedback({
+                              type: 'err',
+                              text: err instanceof Error ? err.message : 'Gagal memulihkan cadangan.',
+                            });
+                          } finally {
+                            setImportingBackup(false);
+                          }
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+                {backupFeedback && (
+                  <p
+                    className={`text-xs px-3 py-2 rounded-lg border ${
+                      backupFeedback.type === 'ok'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-700 border-red-200'
+                    }`}
+                  >
+                    {backupFeedback.text}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Private App PIN Lock Section */}
@@ -578,9 +663,24 @@ export function SettingsModal({
               </div>
             )}
 
+            {updateResult?.status === 'rate-limited' && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 leading-relaxed">
+                Batas pengecekan otomatis GitHub sedang penuh. Anda tetap dapat mengunduh APK terbaru langsung melalui halaman{' '}
+                <a
+                  href={updateResult.releaseUrl || GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-medium"
+                >
+                  GitHub Releases
+                </a>
+                .
+              </p>
+            )}
+
             {updateResult?.status === 'error' && (
-              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-                Gagal memeriksa pembaruan. Pastikan koneksi internet aktif atau buka{' '}
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 leading-relaxed">
+                Gagal memeriksa pembaruan. Pastikan koneksi internet aktif atau buka langsung{' '}
                 <a
                   href={GITHUB_RELEASES_URL}
                   target="_blank"
@@ -592,43 +692,58 @@ export function SettingsModal({
                 .
               </p>
             )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-stone-500">
+              <span>Jika update APK gagal karena tanda tangan versi lama berbeda, hapus versi lama sekali saja (cadangkan HTML dulu bila perlu).</span>
+              <a
+                href={GITHUB_RELEASES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-[#144535] hover:underline shrink-0"
+              >
+                Buka Halaman Unduhan APK
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
           </div>
 
-          {/* PWA Install App Section */}
-          <div className="pt-5 border-t border-stone-200 space-y-2.5">
-            <h3 className="text-xs font-semibold text-stone-900">
-              Mode Aplikasi Offline (PWA)
-            </h3>
-            {isInstalled ? (
-              <div className="flex items-center gap-2 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Naskah sudah terpasang sebagai aplikasi di perangkat ini.</span>
-              </div>
-            ) : isInstallable ? (
-              <button
-                type="button"
-                onClick={() => {
-                  void install();
-                }}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-xs font-semibold border border-[#144535] text-[#144535] bg-[#ECF2EE]/50 rounded-xl hover:bg-[#ECF2EE] transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                Pasang Aplikasi Naskah di Perangkat
-              </button>
-            ) : isIOS ? (
-              <div className="flex items-start gap-2.5 text-xs text-stone-700 bg-[#FAF9F6] border border-stone-200 rounded-xl px-4 py-3 leading-relaxed">
-                <Share className="w-4 h-4 text-[#144535] shrink-0 mt-0.5" />
-                <p>
-                  Di Safari iPhone/iPad: ketuk ikon <strong>Bagikan</strong> lalu pilih{' '}
-                  <strong>Tambahkan ke Layar Utama</strong> agar bisa dibuka seperti aplikasi tanpa browser.
+          {/* PWA Install App Section (hidden inside native Android APK) */}
+          {!isNativeApk && (
+            <div className="pt-5 border-t border-stone-200 space-y-2.5">
+              <h3 className="text-xs font-semibold text-stone-900">
+                Mode Aplikasi Offline (PWA)
+              </h3>
+              {isInstalled ? (
+                <div className="flex items-center gap-2 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Naskah sudah terpasang sebagai aplikasi di perangkat ini.</span>
+                </div>
+              ) : isInstallable ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void install();
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-xs font-semibold border border-[#144535] text-[#144535] bg-[#ECF2EE]/50 rounded-xl hover:bg-[#ECF2EE] transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  Pasang Aplikasi Naskah di Perangkat
+                </button>
+              ) : isIOS ? (
+                <div className="flex items-start gap-2.5 text-xs text-stone-700 bg-[#FAF9F6] border border-stone-200 rounded-xl px-4 py-3 leading-relaxed">
+                  <Share className="w-4 h-4 text-[#144535] shrink-0 mt-0.5" />
+                  <p>
+                    Di Safari iPhone/iPad: ketuk ikon <strong>Bagikan</strong> lalu pilih{' '}
+                    <strong>Tambahkan ke Layar Utama</strong> agar bisa dibuka seperti aplikasi tanpa browser.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-stone-500 leading-relaxed">
+                  Aplikasi mendukung cache offline otomatis. Gunakan menu browser → <strong>Instal Aplikasi</strong> jika tersedia di perangkat Anda.
                 </p>
-              </div>
-            ) : (
-              <p className="text-xs text-stone-500 leading-relaxed">
-                Aplikasi mendukung cache offline otomatis. Gunakan menu browser → <strong>Instal Aplikasi</strong> jika tersedia di perangkat Anda.
-              </p>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-between px-6 py-4 bg-[#FAF9F6] border-t border-stone-200">

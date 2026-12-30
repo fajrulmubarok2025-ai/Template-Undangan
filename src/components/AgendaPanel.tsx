@@ -17,7 +17,7 @@ import type {
   MailRegisterStatus,
   NaskahDocument,
 } from '../types';
-import { generateSafeId } from '../lib/firebase';
+import { generateSafeId } from '../lib/idUtils';
 import { downloadAgendaIcsReminder } from '../lib/icsUtils';
 
 interface AgendaPanelProps {
@@ -227,7 +227,7 @@ export function AgendaPanel({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200 pb-5">
         <div>
           <p className="text-xs font-medium text-stone-500 tracking-wide">
-            Tata Usaha · {isSignedIn ? 'Tersinkronisasi Cloud' : 'Penyimpanan Lokal'}
+            Tata Usaha · Tersimpan di Perangkat
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-stone-900 mt-1 text-balance">
             Agenda Surat Masuk &amp; Keluar

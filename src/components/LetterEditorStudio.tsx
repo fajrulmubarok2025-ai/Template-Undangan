@@ -6,33 +6,24 @@ import {
   Hash,
   PenTool,
   Stamp,
-  Users,
-  CloudUpload,
   Image as ImageIcon,
   Wand2,
   Printer,
-  Lock,
-  Unlock,
-  CheckCircle2,
-  QrCode,
   BookmarkPlus,
   BookOpen,
-  History,
+  ChevronDown,
+  PencilLine,
+  Eye,
   X,
 } from 'lucide-react';
 import type {
   AppPreferences,
-  AuditLogEntry,
-  DocStatus,
-  LetterheadFontId,
   NaskahDocument,
   OrganizationProfile,
-  PresenceEntry,
   SupportedLang,
 } from '../types';
 import { LANGUAGES, formatLocalizedDate } from '../lib/i18n';
 import { PLACEHOLDER_TOKENS, formatLetterNumber } from '../lib/letterNumber';
-import { DEFAULT_LETTERHEAD_FONT, LETTERHEAD_FONTS } from '../lib/letterheadFonts';
 import { LetterPreview } from './LetterPreview';
 import { ScaledPaperFrame } from './ScaledPaperFrame';
 import {
@@ -45,79 +36,40 @@ import {
 interface LetterEditorStudioProps {
   docData: NaskahDocument;
   org: OrganizationProfile;
-  isSignedIn: boolean;
-  isOwner: boolean;
   isSaving: boolean;
-  isDocInCloud: boolean;
-  presence: PresenceEntry[];
-  auditLogs: AuditLogEntry[];
   prefs: AppPreferences;
   onChange: (patch: Partial<NaskahDocument>) => void;
-  onFieldFocus: (fieldName: string) => void;
   onGenerateAutoNumber: () => void;
-  onSaveCloud: () => Promise<void>;
   onOpenSignature: () => void;
-  onOpenCollab: () => void;
   onOpenOrg: () => void;
-  onChangeStatus: (nextStatus: DocStatus, note?: string) => Promise<void>;
   onSaveAsTemplate: (name: string, description: string) => Promise<void>;
   onLogToAgenda: () => Promise<void>;
-  onOpenVerifyModal: () => void;
-  onChangeHeaderFont?: (font: LetterheadFontId) => void;
   onNotify: (title: string, message: string, type: 'export' | 'number' | 'info' | 'status') => void;
 }
-
-const STATUS_OPTIONS: { value: DocStatus; label: string }[] = [
-  { value: 'draft', label: 'Draf' },
-  { value: 'review', label: 'Ditinjau' },
-  { value: 'approved', label: 'Disetujui' },
-  { value: 'sent', label: 'Terkirim' },
-];
-
-const AUDIT_LABELS: Record<string, string> = {
-  created: 'Dibuat',
-  review: 'Diajukan untuk tinjauan',
-  approved: 'Disetujui & dikunci',
-  sent: 'Ditandai terkirim',
-  reopened: 'Kunci dibuka untuk revisi',
-  signed: 'Ditandatangani secara digital',
-};
 
 export function LetterEditorStudio({
   docData,
   org,
-  isSignedIn,
-  isOwner,
   isSaving,
-  isDocInCloud,
-  presence,
-  auditLogs,
   prefs,
   onChange,
-  onFieldFocus,
   onGenerateAutoNumber,
-  onSaveCloud,
   onOpenSignature,
-  onOpenCollab,
   onOpenOrg,
-  onChangeStatus,
   onSaveAsTemplate,
   onLogToAgenda,
-  onOpenVerifyModal,
-  onChangeHeaderFont,
   onNotify,
 }: LetterEditorStudioProps) {
   const [editorTab, setEditorTab] = useState<'isi' | 'penerima' | 'tanda'>('isi');
+  const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
   const [busy, setBusy] = useState(false);
   const [showWaMenu, setShowWaMenu] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [tplName, setTplName] = useState('');
   const [tplDesc, setTplDesc] = useState('');
   const previewRef = useRef<HTMLDivElement | null>(null);
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-  const isLocked = docData.status === 'approved' || docData.status === 'sent';
-  const isReadOnly = isLocked && !isOwner;
 
   const insertToken = (token: string) => {
     const el = bodyTextareaRef.current;
@@ -144,6 +96,7 @@ export function LetterEditorStudio({
 
   const handleExportPdf = async () => {
     if (!previewRef.current) return;
+    setShowExportMenu(false);
     setBusy(true);
     try {
       await exportNodeToPdf(previewRef.current, docData.title, 'portrait');
@@ -155,6 +108,7 @@ export function LetterEditorStudio({
 
   const handleExportPng = async () => {
     if (!previewRef.current) return;
+    setShowExportMenu(false);
     setBusy(true);
     try {
       await exportNodeToPng(previewRef.current, docData.title);
@@ -165,6 +119,7 @@ export function LetterEditorStudio({
   };
 
   const handleExportWord = async () => {
+    setShowExportMenu(false);
     setBusy(true);
     try {
       await exportToWord(docData, org, prefs.headerFont);
@@ -213,152 +168,147 @@ export function LetterEditorStudio({
   );
 
   return (
-    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-clip">
-      {/* Workspace Action Toolbar (below top bar) */}
-      <div className="no-print bg-white border border-stone-200 rounded-xl px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <div className="flex items-center gap-1 p-1 bg-stone-100 rounded-lg">
+    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3.5 sm:py-5 space-y-3.5 sm:space-y-4 overflow-x-clip">
+      {/* Compact Workspace Action Toolbar */}
+      <div className="no-print bg-white border border-stone-200 rounded-xl px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="flex items-center gap-0.5 p-0.5 bg-stone-100 rounded-lg">
             <button
               onClick={() => onChange({ category: 'official', logoVisible: true, stampVisible: true })}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                 docData.category === 'official'
                   ? 'bg-white text-stone-900 shadow-xs'
                   : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              Surat Resmi
+              Resmi
             </button>
             <button
               onClick={() => onChange({ category: 'unofficial', logoVisible: false, stampVisible: false })}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                 docData.category === 'unofficial'
                   ? 'bg-white text-stone-900 shadow-xs'
                   : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              Tidak Resmi
+              Pribadi
             </button>
           </div>
 
           <select
             value={docData.language}
             onChange={(e) => handleLanguageSwitch(e.target.value as SupportedLang)}
-            className="px-2.5 py-1.5 text-xs font-medium bg-white border border-stone-300 rounded-lg text-stone-800 focus:outline-none focus:border-[#144535]"
+            className="px-2 py-1.5 text-xs font-medium bg-white border border-stone-300 rounded-lg text-stone-800 focus:outline-none focus:border-[#144535]"
             aria-label="Pilih bahasa surat"
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
-                {l.nativeName}
+                {l.label}
               </option>
             ))}
           </select>
 
-          {isOwner && (
-            <select
-              value={docData.status}
-              onChange={(e) => {
-                void onChangeStatus(e.target.value as DocStatus);
-              }}
-              className="px-2.5 py-1.5 text-xs font-medium bg-white border border-stone-300 rounded-lg text-stone-700 focus:outline-none focus:border-[#144535]"
-              aria-label="Status dokumen"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <span className="hidden xl:inline text-xs text-stone-500">
-            {isSaving
-              ? 'Menyimpan...'
-              : isDocInCloud
-              ? `Tersinkron · v${docData.revision}`
-              : 'Draf lokal'}
+          <span className="hidden lg:inline text-[11px] text-stone-500 ml-1">
+            {isSaving ? 'Menyimpan otomatis...' : `Draf otomatis · v${docData.revision}`}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => {
-              setTplName(docData.title || 'Template Baru');
-              setTplDesc(docData.subject || '');
-              setShowTemplateDialog(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
-            title="Simpan format surat ini sebagai template kustom instansi"
-          >
-            <BookmarkPlus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Simpan Template</span>
-          </button>
-
-          <button
-            onClick={() => {
-              void onLogToAgenda();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
-            title="Catat surat ini ke Agenda Surat Keluar"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Catat Agenda</span>
-          </button>
-
-          <button
-            onClick={onOpenCollab}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
-          >
-            <Users className="w-3.5 h-3.5" />
-            Kolaborasi{presence.length > 0 ? ` (${presence.length})` : ''}
-          </button>
-
-          <button
-            onClick={handleExportPdf}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 disabled:opacity-50 transition-colors whitespace-nowrap"
-          >
-            <FileDown className="w-3.5 h-3.5" />
-            PDF
-          </button>
-
-          <button
-            onClick={handleExportWord}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 disabled:opacity-50 transition-colors whitespace-nowrap"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            Word
-          </button>
-
-          <button
-            onClick={handleExportPng}
-            disabled={busy}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 disabled:opacity-50 transition-colors whitespace-nowrap"
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            PNG
-          </button>
-
-          <button
-            onClick={() => window.print()}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border border-stone-300 bg-white text-stone-700 rounded-lg hover:bg-stone-50 transition-colors"
-            title="Cetak Surat"
-          >
-            <Printer className="w-3.5 h-3.5" />
-          </button>
-
+        <div className="flex items-center gap-2">
+          {/* Combined Export & Actions Dropdown */}
           <div className="relative">
             <button
-              onClick={() => setShowWaMenu((prev) => !prev)}
+              type="button"
+              onClick={() => {
+                setShowWaMenu(false);
+                setShowExportMenu((v) => !v);
+              }}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-stone-300 bg-white text-stone-800 rounded-lg hover:bg-stone-50 disabled:opacity-50 transition-colors whitespace-nowrap"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Ekspor &amp; Aksi</span>
+              <ChevronDown className="w-3 h-3 text-stone-500" />
+            </button>
+            {showExportMenu && (
+              <div
+                className="absolute right-0 mt-1.5 w-52 bg-white border border-stone-200 rounded-xl shadow-lg py-1.5 z-30"
+                onMouseLeave={() => setShowExportMenu(false)}
+              >
+                <button
+                  onClick={handleExportPdf}
+                  className="w-full text-left px-3.5 py-2 text-xs text-stone-800 hover:bg-stone-50 flex items-center gap-2.5"
+                >
+                  <FileDown className="w-3.5 h-3.5 text-[#144535]" />
+                  Unduh PDF
+                </button>
+                <button
+                  onClick={handleExportWord}
+                  className="w-full text-left px-3.5 py-2 text-xs text-stone-800 hover:bg-stone-50 flex items-center gap-2.5"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#144535]" />
+                  Unduh Word (.docx)
+                </button>
+                <button
+                  onClick={handleExportPng}
+                  className="w-full text-left px-3.5 py-2 text-xs text-stone-800 hover:bg-stone-50 flex items-center gap-2.5"
+                >
+                  <ImageIcon className="w-3.5 h-3.5 text-[#144535]" />
+                  Unduh Gambar (PNG)
+                </button>
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    window.print();
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs text-stone-800 hover:bg-stone-50 flex items-center gap-2.5"
+                >
+                  <Printer className="w-3.5 h-3.5 text-stone-600" />
+                  Cetak Surat
+                </button>
+                <div className="my-1 border-t border-stone-100" />
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    setTplName(docData.title || 'Template Baru');
+                    setTplDesc(docData.subject || '');
+                    setShowTemplateDialog(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs text-stone-800 hover:bg-stone-50 flex items-center gap-2.5"
+                >
+                  <BookmarkPlus className="w-3.5 h-3.5 text-stone-600" />
+                  Simpan sebagai Template
+                </button>
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    void onLogToAgenda();
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs text-stone-800 hover:bg-stone-50 flex items-center gap-2.5"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-stone-600" />
+                  Catat ke Agenda Surat
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Primary WhatsApp Share Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setShowExportMenu(false);
+                setShowWaMenu((prev) => !prev);
+              }}
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 transition-colors whitespace-nowrap"
             >
               <Share2 className="w-3.5 h-3.5" />
-              Bagikan WA
+              <span>Kirim WA</span>
             </button>
             {showWaMenu && (
               <div
-                className="absolute right-0 mt-1.5 w-48 bg-white border border-stone-200 rounded-lg shadow-lg py-1 z-30"
+                className="absolute right-0 mt-1.5 w-48 bg-white border border-stone-200 rounded-xl shadow-lg py-1.5 z-30"
                 onMouseLeave={() => setShowWaMenu(false)}
               >
                 <button
@@ -366,14 +316,14 @@ export function LetterEditorStudio({
                   className="w-full text-left px-3.5 py-2 text-xs text-stone-800 hover:bg-stone-50 flex items-center gap-2"
                 >
                   <ImageIcon className="w-3.5 h-3.5 text-[#144535]" />
-                  Kirim sebagai Gambar (PNG)
+                  Gambar (PNG)
                 </button>
                 <button
                   onClick={() => handleShareWa('pdf')}
                   className="w-full text-left px-3.5 py-2 text-xs text-stone-800 hover:bg-stone-50 flex items-center gap-2"
                 >
                   <FileDown className="w-3.5 h-3.5 text-[#144535]" />
-                  Kirim sebagai PDF
+                  Dokumen (PDF)
                 </button>
               </div>
             )}
@@ -381,40 +331,38 @@ export function LetterEditorStudio({
         </div>
       </div>
 
-      {/* Approval Lock Banner */}
-      {isLocked && (
-        <div className="no-print bg-[#ECF2EE] border border-[#144535]/25 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-2.5">
-            <Lock className="w-4 h-4 text-[#144535] shrink-0 mt-0.5 sm:mt-0" />
-            <p className="text-xs text-[#0E3226]">
-              <strong>
-                {docData.status === 'sent' ? 'Surat Telah Dikirim' : 'Surat Disetujui & Dikunci'}
-              </strong>
-              {docData.approvedBy ? ` oleh ${docData.approvedBy}` : ''}
-              {docData.approvedAtText ? ` · ${docData.approvedAtText}` : ''}.{' '}
-              {isReadOnly
-                ? 'Anda membuka surat ini dalam mode baca-saja.'
-                : 'Kolaborator lain tidak dapat mengubah isi sampai kunci dibuka.'}
-            </p>
-          </div>
-          {isOwner && (
-            <button
-              onClick={() => {
-                void onChangeStatus('review', 'Kunci dibuka kembali oleh pemilik');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#144535]/30 text-[#144535] rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
-            >
-              <Unlock className="w-3.5 h-3.5" />
-              Buka Kunci Revisi
-            </button>
-          )}
-        </div>
-      )}
+      {/* Mobile Edit / Preview Switcher (prevents endless scrolling on phones/APK) */}
+      <div className="no-print xl:hidden flex items-center gap-1 p-1 bg-stone-200/80 rounded-xl">
+        <button
+          type="button"
+          onClick={() => setMobilePane('edit')}
+          className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            mobilePane === 'edit' ? 'bg-white text-[#144535] shadow-xs' : 'text-stone-600'
+          }`}
+        >
+          <PencilLine className="w-3.5 h-3.5" />
+          Edit Surat
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane('preview')}
+          className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            mobilePane === 'preview' ? 'bg-white text-[#144535] shadow-xs' : 'text-stone-600'
+          }`}
+        >
+          <Eye className="w-3.5 h-3.5" />
+          Lihat Hasil
+        </button>
+      </div>
 
       {/* Main Studio Split Layout */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Left Editor Panel */}
-        <aside className="no-print xl:col-span-5 bg-white border border-stone-200 rounded-xl overflow-hidden">
+        <aside
+          className={`no-print xl:col-span-5 bg-white border border-stone-200 rounded-xl overflow-hidden ${
+            mobilePane === 'preview' ? 'hidden xl:block' : 'block'
+          }`}
+        >
           <div className="flex border-b border-stone-200 bg-[#FAF9F6]">
             {(
               [
@@ -437,10 +385,7 @@ export function LetterEditorStudio({
             ))}
           </div>
 
-          <fieldset
-            disabled={isReadOnly}
-            className="p-5 space-y-4 max-h-[calc(100vh-220px)] overflow-y-auto studio-scroll disabled:opacity-75"
-          >
+          <div className="p-4 sm:p-5 space-y-4 xl:max-h-[calc(100vh-215px)] xl:overflow-y-auto studio-scroll">
             {editorTab === 'isi' && (
               <>
                 <div>
@@ -450,7 +395,6 @@ export function LetterEditorStudio({
                   <input
                     type="text"
                     value={docData.title}
-                    onFocus={() => onFieldFocus('judul')}
                     onChange={(e) => onChange({ title: e.target.value })}
                     className="w-full px-3 py-2 text-sm font-medium border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
                   />
@@ -463,6 +407,7 @@ export function LetterEditorStudio({
                         Nomor Surat
                       </label>
                       <button
+                        type="button"
                         onClick={onGenerateAutoNumber}
                         className="inline-flex items-center gap-1 text-[11px] font-medium text-[#144535] hover:underline"
                         title={`Buat: ${nextPreviewNum}`}
@@ -474,7 +419,6 @@ export function LetterEditorStudio({
                     <input
                       type="text"
                       value={docData.letterNumber}
-                      onFocus={() => onFieldFocus('nomor')}
                       onChange={(e) => onChange({ letterNumber: e.target.value })}
                       placeholder={nextPreviewNum}
                       className="w-full px-3 py-2 text-xs font-mono tabular-nums border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
@@ -490,7 +434,6 @@ export function LetterEditorStudio({
                     <input
                       type="text"
                       value={docData.city}
-                      onFocus={() => onFieldFocus('kota')}
                       onChange={(e) => onChange({ city: e.target.value })}
                       className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
                     />
@@ -502,7 +445,6 @@ export function LetterEditorStudio({
                     <input
                       type="text"
                       value={docData.dateText}
-                      onFocus={() => onFieldFocus('tanggal')}
                       onChange={(e) => onChange({ dateText: e.target.value })}
                       className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
                     />
@@ -529,7 +471,6 @@ export function LetterEditorStudio({
                       <input
                         type="text"
                         value={docData.subject}
-                        onFocus={() => onFieldFocus('perihal')}
                         onChange={(e) => onChange({ subject: e.target.value })}
                         className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
                       />
@@ -544,7 +485,6 @@ export function LetterEditorStudio({
                   <input
                     type="text"
                     value={docData.salutation}
-                    onFocus={() => onFieldFocus('pembuka')}
                     onChange={(e) => onChange({ salutation: e.target.value })}
                     className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
                   />
@@ -555,8 +495,8 @@ export function LetterEditorStudio({
                     <label className="text-xs font-medium text-stone-600">
                       Isi Surat
                     </label>
-                    <span className="text-[11px] text-stone-400">
-                      Klik token untuk sisip cepat
+                    <span className="text-[10.5px] text-stone-400">
+                      Sisip cepat:
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -574,10 +514,9 @@ export function LetterEditorStudio({
                   </div>
                   <textarea
                     ref={bodyTextareaRef}
-                    rows={10}
+                    rows={9}
                     dir={docData.language === 'ar' ? 'rtl' : 'ltr'}
                     value={docData.body}
-                    onFocus={() => onFieldFocus('isi surat')}
                     onChange={(e) => onChange({ body: e.target.value })}
                     className="w-full px-3 py-2.5 text-sm leading-relaxed border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
                   />
@@ -591,7 +530,6 @@ export function LetterEditorStudio({
                     rows={3}
                     dir={docData.language === 'ar' ? 'rtl' : 'ltr'}
                     value={docData.closing}
-                    onFocus={() => onFieldFocus('penutup')}
                     onChange={(e) => onChange({ closing: e.target.value })}
                     className="w-full px-3 py-2 text-xs leading-relaxed border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
                   />
@@ -602,7 +540,9 @@ export function LetterEditorStudio({
             {editorTab === 'penerima' && (
               <>
                 <p className="text-xs text-stone-500 leading-relaxed">
-                  Nilai di bawah akan mengisi otomatis seluruh token seperti <code className="font-mono text-[#144535]">{'{{nama}}'}</code> dan <code className="font-mono text-[#144535]">{'{{instansi}}'}</code> pada pratinjau surat.
+                  Data di bawah otomatis mengisi token seperti{' '}
+                  <code className="font-mono text-[#144535]">{'{{nama}}'}</code> dan{' '}
+                  <code className="font-mono text-[#144535]">{'{{instansi}}'}</code> pada surat.
                 </p>
                 <div>
                   <label className="block text-xs font-medium text-stone-600 mb-1">
@@ -611,7 +551,6 @@ export function LetterEditorStudio({
                   <input
                     type="text"
                     value={docData.recipientName}
-                    onFocus={() => onFieldFocus('penerima')}
                     onChange={(e) => onChange({ recipientName: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-[#144535]"
                   />
@@ -655,10 +594,11 @@ export function LetterEditorStudio({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-stone-800">Kop Surat Instansi</span>
                     <button
+                      type="button"
                       onClick={onOpenOrg}
                       className="text-xs font-medium text-[#144535] hover:underline"
                     >
-                      Ubah Profil &amp; Logo
+                      Atur Kop, Logo &amp; Font
                     </button>
                   </div>
                   <label className="inline-flex items-center gap-2 text-xs text-stone-700 cursor-pointer">
@@ -668,24 +608,8 @@ export function LetterEditorStudio({
                       onChange={(e) => onChange({ logoVisible: e.target.checked })}
                       className="rounded border-stone-300 text-[#144535]"
                     />
-                    Tampilkan kop surat &amp; logo instansi pada surat ini
+                    Tampilkan kop surat &amp; logo instansi
                   </label>
-                  <div className="pt-1">
-                    <label className="block text-[11px] font-medium text-stone-600 mb-1">
-                      Jenis Huruf Kop Surat &amp; Judul Instansi
-                    </label>
-                    <select
-                      value={prefs.headerFont || DEFAULT_LETTERHEAD_FONT}
-                      onChange={(e) => onChangeHeaderFont?.(e.target.value as LetterheadFontId)}
-                      className="w-full px-3 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-800 focus:outline-none focus:border-[#144535]"
-                    >
-                      {LETTERHEAD_FONTS.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name} — {f.styleLabel}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
                 </div>
               </>
             )}
@@ -735,6 +659,7 @@ export function LetterEditorStudio({
                     <span className="text-xs font-semibold text-stone-800">Tanda Tangan Digital</span>
                     {docData.signatureDataUrl && (
                       <button
+                        type="button"
                         onClick={() => onChange({ signatureDataUrl: '' })}
                         className="text-[11px] text-red-600 hover:underline"
                       >
@@ -754,6 +679,7 @@ export function LetterEditorStudio({
                     )}
                   </div>
                   <button
+                    type="button"
                     onClick={onOpenSignature}
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors"
                   >
@@ -775,6 +701,7 @@ export function LetterEditorStudio({
                       Tampilkan Stempel Resmi
                     </label>
                     <button
+                      type="button"
                       onClick={onOpenOrg}
                       className="text-[11px] font-medium text-[#144535] hover:underline"
                     >
@@ -801,109 +728,22 @@ export function LetterEditorStudio({
                     </div>
                   )}
                 </div>
-
-                {/* QR Code Verification Toggle */}
-                {docData.category === 'official' && (
-                  <div className="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-800 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={docData.qrVisible !== false}
-                        onChange={(e) => onChange({ qrVisible: e.target.checked })}
-                        className="rounded border-stone-300 text-[#144535]"
-                      />
-                      <QrCode className="w-3.5 h-3.5 text-[#144535]" />
-                      Sertakan QR Verifikasi Surat
-                    </label>
-                    <button
-                      type="button"
-                      onClick={onOpenVerifyModal}
-                      className="text-[11px] font-medium text-[#144535] hover:underline"
-                    >
-                      Cek QR
-                    </button>
-                  </div>
-                )}
-
-                {/* Approval Workflow & Immutable Audit Trail */}
-                <div className="pt-3 border-t border-stone-100 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-stone-800 inline-flex items-center gap-1.5">
-                      <History className="w-3.5 h-3.5 text-[#144535]" />
-                      Persetujuan &amp; Riwayat
-                    </span>
-                    {isOwner && !isLocked && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void onChangeStatus('approved', 'Disetujui & dikunci oleh pimpinan');
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#144535] text-white rounded-md hover:bg-[#0E3226] transition-colors"
-                      >
-                        <CheckCircle2 className="w-3 h-3" />
-                        Setujui &amp; Kunci
-                      </button>
-                    )}
-                  </div>
-
-                  {auditLogs.length > 0 ? (
-                    <ul className="space-y-2 border-l-2 border-stone-200 pl-3">
-                      {auditLogs.slice(0, 6).map((log) => (
-                        <li key={log.id} className="text-[11px] leading-snug">
-                          <p className="font-medium text-stone-800">
-                            {AUDIT_LABELS[log.action] || log.action}
-                          </p>
-                          <p className="text-stone-500">
-                            {log.actorName}
-                            {log.createdAtMs
-                              ? ` · ${new Date(log.createdAtMs).toLocaleString('id-ID', {
-                                  day: 'numeric',
-                                  month: 'short',
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}`
-                              : ''}
-                          </p>
-                          {log.note && <p className="text-stone-400 italic mt-0.5">{log.note}</p>}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-[11px] text-stone-500">
-                      Riwayat persetujuan dan penguncian dokumen akan tercatat permanen di sini.
-                    </p>
-                  )}
-                </div>
-
-                {isSignedIn && (
-                  <div className="pt-3 border-t border-stone-100">
-                    <button
-                      onClick={onSaveCloud}
-                      disabled={isSaving}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium border border-stone-300 rounded-lg hover:bg-stone-50"
-                    >
-                      <CloudUpload className="w-3.5 h-3.5" />
-                      {isSaving ? 'Menyimpan ke Cloud...' : 'Sinkronkan ke Cloud Sekarang'}
-                    </button>
-                  </div>
-                )}
               </>
             )}
-          </fieldset>
+          </div>
         </aside>
 
-        {/* Right Live A4 Archival Preview (auto-fits mobile APK screens without horizontal scroll) */}
-        <section className="xl:col-span-7 pb-8 min-w-0 w-full">
+        {/* Right Live A4 Archival Preview */}
+        <section
+          className={`xl:col-span-7 pb-6 min-w-0 w-full ${
+            mobilePane === 'edit' ? 'hidden xl:block' : 'block'
+          }`}
+        >
           {prefs.deviceViewMode === 'mobile' ? (
             <div className="flex justify-center">
               <div className="w-full max-w-[390px] border-[6px] border-stone-800 rounded-[28px] overflow-hidden bg-white shadow-xl">
                 <ScaledPaperFrame baseWidth={794} scaleFactor={Math.min(1, prefs.previewScale / 100)}>
-                  <LetterPreview
-                    docData={docData}
-                    org={org}
-                    headerFont={prefs.headerFont}
-                    onVerifyClick={onOpenVerifyModal}
-                  />
+                  <LetterPreview docData={docData} org={org} headerFont={prefs.headerFont} />
                 </ScaledPaperFrame>
               </div>
             </div>
@@ -913,12 +753,7 @@ export function LetterEditorStudio({
               scaleFactor={prefs.previewScale / 100}
               allowOverflowDesktop={prefs.deviceViewMode === 'desktop' && prefs.previewScale > 100}
             >
-              <LetterPreview
-                docData={docData}
-                org={org}
-                headerFont={prefs.headerFont}
-                onVerifyClick={onOpenVerifyModal}
-              />
+              <LetterPreview docData={docData} org={org} headerFont={prefs.headerFont} />
             </ScaledPaperFrame>
           )}
 
@@ -955,7 +790,7 @@ export function LetterEditorStudio({
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200">
               <h3 className="text-sm font-semibold text-stone-900">
-                Simpan sebagai Template Instansi
+                Simpan sebagai Template Kustom
               </h3>
               <button
                 type="button"

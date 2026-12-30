@@ -243,7 +243,7 @@ export function SignaturePadModal({
                   Pilih gambar tanda tangan (PNG transparan disarankan)
                 </span>
                 <span className="text-xs text-stone-500 mt-1">
-                  Otomatis dioptimalkan agar ringan untuk penyimpanan cloud
+                  Otomatis dioptimalkan agar ringan untuk penyimpanan perangkat
                 </span>
                 <input
                   type="file"

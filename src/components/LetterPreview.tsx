@@ -289,7 +289,7 @@ export const LetterPreview = forwardRef<HTMLDivElement, LetterPreviewProps>(
         <div className={`mt-12 flex items-end justify-between gap-6 ${isRtl ? 'flex-row-reverse' : ''}`}>
           {/* QR Code Verification Footer (Official letters only) */}
           <div className="pb-1">
-            {docData.category === 'official' && docData.qrVisible !== false && !compact && (
+            {docData.category === 'official' && docData.qrVisible === true && !compact && (
               <QrCodeBadge
                 docId={docData.id}
                 letterNumber={docData.letterNumber}

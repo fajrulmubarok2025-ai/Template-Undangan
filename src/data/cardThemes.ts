@@ -1,4 +1,5 @@
 import type { CardTheme, SupportedLang } from '../types';
+import { EXTRA_CARD_THEMES } from './extraCardThemes';
 
 export const CARD_THEMES: CardTheme[] = [
   {
@@ -339,6 +340,7 @@ export const CARD_THEMES: CardTheme[] = [
       },
     },
   },
+  ...EXTRA_CARD_THEMES,
 ];
 
 export function getCardTheme(id: string): CardTheme {

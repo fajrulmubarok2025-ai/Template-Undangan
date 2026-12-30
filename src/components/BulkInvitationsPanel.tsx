@@ -17,12 +17,12 @@ import {
   buildWhatsAppUrl,
 } from '../lib/exportUtils';
 import { applyAutoFill } from '../lib/letterNumber';
-import { logBulkBatch } from '../lib/cloudStore';
+import type { BulkBatchLog } from '../types';
 
 interface BulkInvitationsPanelProps {
   docData: NaskahDocument;
   org: OrganizationProfile;
-  isSignedIn: boolean;
+  onLogBatch?: (entry: Omit<BulkBatchLog, 'id' | 'ownerId' | 'createdAtMs'>) => void;
   onNotify: (title: string, message: string, type: 'bulk' | 'export') => void;
 }
 
@@ -54,7 +54,7 @@ function parseRecipientsText(raw: string, eventDate: string, eventTime: string, 
 export function BulkInvitationsPanel({
   docData,
   org,
-  isSignedIn,
+  onLogBatch,
   onNotify,
 }: BulkInvitationsPanelProps) {
   const [rawList, setRawList] = useState(DEFAULT_SAMPLE_CSV);
@@ -91,16 +91,14 @@ export function BulkInvitationsPanel({
     setBusy(true);
     try {
       await exportBulkMergedPdf(docData, org, recipients);
-      if (isSignedIn) {
-        await logBulkBatch({
-          docId: docData.id,
-          docTitle: docData.title,
-          totalRecipients: recipients.length,
-          sentCount: recipients.length,
-          channel: 'pdf',
-          recipientsPreview: recipients.slice(0, 5).map((r) => r.nama).join(', '),
-        });
-      }
+      onLogBatch?.({
+        docId: docData.id,
+        docTitle: docData.title,
+        totalRecipients: recipients.length,
+        sentCount: recipients.length,
+        channel: 'pdf',
+        recipientsPreview: recipients.slice(0, 5).map((r) => r.nama).join(', '),
+      });
       onNotify(
         'PDF Undangan Massal Selesai',
         `${recipients.length} undangan berhasil digabungkan dalam 1 berkas PDF.`,
@@ -116,16 +114,14 @@ export function BulkInvitationsPanel({
     setBusy(true);
     try {
       await exportBulkDocxZip(docData, org, recipients);
-      if (isSignedIn) {
-        await logBulkBatch({
-          docId: docData.id,
-          docTitle: docData.title,
-          totalRecipients: recipients.length,
-          sentCount: recipients.length,
-          channel: 'zip',
-          recipientsPreview: recipients.slice(0, 5).map((r) => r.nama).join(', '),
-        });
-      }
+      onLogBatch?.({
+        docId: docData.id,
+        docTitle: docData.title,
+        totalRecipients: recipients.length,
+        sentCount: recipients.length,
+        channel: 'zip',
+        recipientsPreview: recipients.slice(0, 5).map((r) => r.nama).join(', '),
+      });
       onNotify(
         'ZIP Word Massal Diunduh',
         `${recipients.length} berkas Microsoft Word (.docx) berhasil dikemas.`,
