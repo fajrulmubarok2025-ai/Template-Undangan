@@ -57,13 +57,14 @@ export function TemplatesGallery({
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-stone-200 pb-6">
-        <div>
+        <div className="space-y-1.5">
           <p className="text-xs font-medium text-stone-500 tracking-wide">
             Pustaka Naskah · {LETTER_TEMPLATES.length} Template Siap Edit · 5 Bahasa
           </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-stone-900 mt-1 text-balance">
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-stone-900 leading-tight text-balance">
             Template Surat Resmi &amp; Tidak Resmi
           </h1>
+          <div className="gold-hairline" aria-hidden="true" />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
@@ -152,7 +153,7 @@ export function TemplatesGallery({
               .map((tpl) => (
                 <div
                   key={tpl.id}
-                  className="bg-white border border-[#144535]/30 rounded-xl p-6 flex flex-col justify-between"
+                  className="bg-white border border-[#144535]/30 rounded-xl p-6 flex flex-col justify-between stationery-card"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
@@ -164,7 +165,7 @@ export function TemplatesGallery({
                       <button
                         type="button"
                         onClick={() => onDeleteCustomTemplate(tpl.id)}
-                        className="p-1 text-stone-400 hover:text-red-700 rounded transition-colors"
+                        className="p-1 text-stone-400 hover:text-red-700 rounded transition-colors pressable"
                         title="Hapus template kustom"
                         aria-label={`Hapus ${tpl.name}`}
                       >
@@ -183,7 +184,7 @@ export function TemplatesGallery({
                   </div>
                   <button
                     onClick={() => onSelectCustomTemplate(tpl)}
-                    className="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors"
+                    className="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] pressable"
                   >
                     Gunakan Template Kustom
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -204,7 +205,7 @@ export function TemplatesGallery({
           return (
             <div
               key={tpl.id}
-              className="bg-white border border-stone-200 rounded-xl p-6 flex flex-col justify-between hover:border-[#144535]/50 transition-colors"
+              className="bg-white border border-stone-200 rounded-xl p-6 flex flex-col justify-between hover:border-[#144535]/50 stationery-card"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
@@ -217,7 +218,7 @@ export function TemplatesGallery({
                     <button
                       type="button"
                       onClick={() => onToggleFavorite(tpl.id)}
-                      className={`p-1.5 rounded-md transition-colors shrink-0 ${
+                      className={`p-1.5 rounded-md transition-colors shrink-0 pressable ${
                         favSet.has(tpl.id)
                           ? 'text-amber-500 hover:bg-amber-50'
                           : 'text-stone-300 hover:text-amber-500 hover:bg-stone-100'
@@ -225,7 +226,12 @@ export function TemplatesGallery({
                       title={favSet.has(tpl.id) ? 'Hapus dari favorit' : 'Tandai favorit'}
                       aria-label={favSet.has(tpl.id) ? 'Hapus dari favorit' : 'Tandai favorit'}
                     >
-                      <Star className={`w-4 h-4 ${favSet.has(tpl.id) ? 'fill-current' : ''}`} />
+                      <Star
+                        key={favSet.has(tpl.id) ? 'fav' : 'unfav'}
+                        className={`w-4 h-4 ${
+                          favSet.has(tpl.id) ? 'fill-current animate-star-pop' : ''
+                        }`}
+                      />
                     </button>
                   )}
                 </div>
@@ -250,7 +256,7 @@ export function TemplatesGallery({
 
               <button
                 onClick={() => onSelectTemplate(tpl, previewLang)}
-                className="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] transition-colors"
+                className="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] pressable"
               >
                 Gunakan Template Ini
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -261,10 +267,28 @@ export function TemplatesGallery({
       </div>
 
       {filtered.length === 0 && (
-        <div className="text-center py-16 bg-white border border-stone-200 rounded-xl">
-          <p className="text-sm text-stone-500">
-            Tidak ada template yang cocok dengan pencarian Anda.
-          </p>
+        <div className="py-16 px-6 bg-white border border-stone-200 rounded-xl flex flex-col items-center text-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-[#ECF2EE] text-[#144535] flex items-center justify-center">
+            <Search className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <p className="font-serif text-xl font-semibold text-stone-900">
+              Template tidak ditemukan
+            </p>
+            <p className="text-xs text-stone-500">
+              Tidak ada template yang cocok dengan kata kunci atau filter saat ini.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setFilter('all');
+            }}
+            className="mt-1 px-4 py-2 text-xs font-medium text-[#144535] border border-[#144535]/30 rounded-lg hover:bg-[#ECF2EE]/60 pressable"
+          >
+            Tampilkan Semua Template
+          </button>
         </div>
       )}
     </div>

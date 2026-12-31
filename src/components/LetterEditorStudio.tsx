@@ -71,6 +71,11 @@ export function LetterEditorStudio({
   const previewRef = useRef<HTMLDivElement | null>(null);
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const switchMobilePane = (pane: 'edit' | 'preview') => {
+    setMobilePane(pane);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const insertToken = (token: string) => {
     const el = bodyTextareaRef.current;
     if (!el) {
@@ -231,7 +236,7 @@ export function LetterEditorStudio({
             </button>
             {showExportMenu && (
               <div
-                className="absolute right-0 mt-1.5 w-52 bg-white border border-stone-200 rounded-xl shadow-lg py-1.5 z-30"
+                className="absolute right-0 mt-1.5 w-52 bg-white border border-stone-200 rounded-xl shadow-lg py-1.5 z-30 animate-menu-pop"
                 onMouseLeave={() => setShowExportMenu(false)}
               >
                 <button
@@ -301,14 +306,14 @@ export function LetterEditorStudio({
                 setShowWaMenu((prev) => !prev);
               }}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 pressable whitespace-nowrap"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>Kirim WA</span>
             </button>
             {showWaMenu && (
               <div
-                className="absolute right-0 mt-1.5 w-48 bg-white border border-stone-200 rounded-xl shadow-lg py-1.5 z-30"
+                className="absolute right-0 mt-1.5 w-48 bg-white border border-stone-200 rounded-xl shadow-lg py-1.5 z-30 animate-menu-pop"
                 onMouseLeave={() => setShowWaMenu(false)}
               >
                 <button
@@ -335,8 +340,8 @@ export function LetterEditorStudio({
       <div className="no-print xl:hidden flex items-center gap-1 p-1 bg-stone-200/80 rounded-xl">
         <button
           type="button"
-          onClick={() => setMobilePane('edit')}
-          className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+          onClick={() => switchMobilePane('edit')}
+          className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg pressable ${
             mobilePane === 'edit' ? 'bg-white text-[#144535] shadow-xs' : 'text-stone-600'
           }`}
         >
@@ -345,8 +350,8 @@ export function LetterEditorStudio({
         </button>
         <button
           type="button"
-          onClick={() => setMobilePane('preview')}
-          className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+          onClick={() => switchMobilePane('preview')}
+          className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg pressable ${
             mobilePane === 'preview' ? 'bg-white text-[#144535] shadow-xs' : 'text-stone-600'
           }`}
         >
@@ -753,7 +758,9 @@ export function LetterEditorStudio({
               scaleFactor={prefs.previewScale / 100}
               allowOverflowDesktop={prefs.deviceViewMode === 'desktop' && prefs.previewScale > 100}
             >
-              <LetterPreview docData={docData} org={org} headerFont={prefs.headerFont} />
+              <div className="paper-shadow rounded-[2px]">
+                <LetterPreview docData={docData} org={org} headerFont={prefs.headerFont} />
+              </div>
             </ScaledPaperFrame>
           )}
 
@@ -775,11 +782,11 @@ export function LetterEditorStudio({
       {/* Save as Custom Organization Template Modal */}
       {showTemplateDialog && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 animate-modal-backdrop"
           onClick={() => setShowTemplateDialog(false)}
         >
           <form
-            className="w-full max-w-md bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden animate-modal-panel"
             onClick={(e) => e.stopPropagation()}
             onSubmit={async (e) => {
               e.preventDefault();

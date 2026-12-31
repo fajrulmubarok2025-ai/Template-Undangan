@@ -671,7 +671,7 @@ function NaskahWorkspace() {
             </button>
             {moreMenuOpen && (
               <div
-                className="absolute left-0 mt-2 w-64 bg-white border border-stone-200 rounded-xl shadow-lg py-1.5 z-40"
+                className="absolute left-0 mt-2 w-64 bg-white border border-stone-200 rounded-xl shadow-lg py-1.5 z-40 animate-menu-pop-left"
                 onMouseLeave={() => setMoreMenuOpen(false)}
               >
                 {secondaryNavItems.map((item) => {
@@ -751,7 +751,7 @@ function NaskahWorkspace() {
           <button
             onClick={handleSaveDocLocal}
             disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-medium bg-[#144535] text-white rounded-lg hover:bg-[#0E3226] disabled:opacity-50 pressable whitespace-nowrap shrink-0"
           >
             <Save className="w-3.5 h-3.5 shrink-0" />
             <span>{isSaving ? '...' : 'Simpan'}</span>
@@ -771,7 +771,7 @@ function NaskahWorkspace() {
 
       {/* Mobile Secondary Tools Drawer (Instansi, Agenda, Kirim Massal) */}
       {mobileMenuOpen && (
-        <div className="no-print lg:hidden bg-[#FAF9F6] border-b border-stone-200 px-3 py-3 space-y-1.5">
+        <div className="no-print lg:hidden bg-[#FAF9F6] border-b border-stone-200 px-3 py-3 space-y-1.5 animate-menu-pop">
           {secondaryNavItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -806,6 +806,7 @@ function NaskahWorkspace() {
 
       {/* Main Content Viewport (with bottom padding on mobile for Bottom Nav Bar) */}
       <main className="flex-1 pb-20 lg:pb-0">
+        <div key={activeView} className="animate-page-enter">
         {activeView === 'studio' && (
           <LetterEditorStudio
             docData={docData}
@@ -907,12 +908,13 @@ function NaskahWorkspace() {
             onCreateNew={() => setActiveView('templates')}
           />
         )}
+        </div>
       </main>
 
       {/* Mobile / APK Thumb-Friendly Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi utama"
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FAF9F6]/98 backdrop-blur-sm border-t border-stone-200 grid grid-cols-4 pb-[env(safe-area-inset-bottom)]"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FAF9F6]/98 backdrop-blur-sm border-t border-stone-200 grid grid-cols-4 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(26,24,22,0.05)]"
       >
         {coreNavItems.map((item) => {
           const Icon = item.icon;
@@ -925,11 +927,17 @@ function NaskahWorkspace() {
                 item.onClick();
                 setMobileMenuOpen(false);
               }}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10.5px] font-medium transition-colors ${
-                active ? 'text-[#144535]' : 'text-stone-500'
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10.5px] font-medium pressable ${
+                active ? 'text-[#144535] bg-[#ECF2EE]/55' : 'text-stone-500'
               }`}
             >
-              <Icon className={`w-5 h-5 ${active ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} />
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 left-1/2 -translate-x-1/2 h-[2.5px] rounded-b-full bg-[#144535] transition-all duration-200 ${
+                  active ? 'w-9 opacity-100' : 'w-0 opacity-0'
+                }`}
+              />
+              <Icon className={`w-5 h-5 transition-transform duration-150 ${active ? 'stroke-[2.25] -translate-y-[0.5px]' : 'stroke-[1.75]'}`} />
               <span>{item.label}</span>
             </button>
           );
@@ -1022,7 +1030,7 @@ function NaskahWorkspace() {
 
       {/* Quiet Offline Banner positioned cleanly above bottom nav bar on mobile */}
       {!isOnline && (
-        <div className="no-print fixed bottom-20 lg:bottom-5 left-3 sm:left-5 z-50 flex items-center gap-2 bg-amber-900 text-amber-50 text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg border border-amber-700/60">
+        <div className="no-print fixed bottom-20 lg:bottom-5 left-3 sm:left-5 z-50 flex items-center gap-2 bg-amber-900 text-amber-50 text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg border border-amber-700/60 animate-toast-in">
           <WifiOff className="w-3.5 h-3.5 shrink-0" />
           <span>Offline · Data tersimpan di perangkat</span>
         </div>
@@ -1030,7 +1038,7 @@ function NaskahWorkspace() {
 
       {/* Quiet Toast Feedback */}
       {toast && (
-        <div className="no-print fixed bottom-20 lg:bottom-5 right-3 sm:right-5 z-50 max-w-xs sm:max-w-sm bg-stone-900 text-white rounded-xl px-4 py-3 shadow-xl border border-stone-700/60">
+        <div className="no-print fixed bottom-20 lg:bottom-5 right-3 sm:right-5 z-50 max-w-xs sm:max-w-sm bg-stone-900 text-white rounded-xl px-4 py-3 shadow-xl border border-stone-700/60 animate-toast-in">
           <p className="text-xs font-semibold">{toast.title}</p>
           <p className="text-xs text-stone-300 mt-0.5 leading-relaxed">{toast.message}</p>
         </div>

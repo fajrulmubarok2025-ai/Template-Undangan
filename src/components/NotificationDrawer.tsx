@@ -37,8 +37,14 @@ export function NotificationDrawer({
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/30">
-      <div className="bg-white w-full max-w-sm h-full border-l border-stone-200 flex flex-col">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[1px] animate-modal-backdrop"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white w-full max-w-sm h-full border-l border-stone-200 shadow-2xl flex flex-col animate-drawer-right"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200">
           <div>
             <h2 className="font-serif text-xl font-semibold text-stone-900">
@@ -52,7 +58,7 @@ export function NotificationDrawer({
             {unreadCount > 0 && (
               <button
                 onClick={onMarkAllRead}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#144535] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#144535] hover:underline pressable"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 Baca semua
@@ -60,7 +66,7 @@ export function NotificationDrawer({
             )}
             <button
               onClick={onClose}
-              className="p-1.5 text-stone-500 hover:text-stone-900 rounded-lg hover:bg-stone-100"
+              className="p-1.5 text-stone-500 hover:text-stone-900 rounded-lg hover:bg-stone-100 pressable"
               aria-label="Tutup"
             >
               <X className="w-5 h-5" />
@@ -70,8 +76,16 @@ export function NotificationDrawer({
 
         <div className="flex-1 overflow-y-auto divide-y divide-stone-100 studio-scroll">
           {notifications.length === 0 ? (
-            <div className="px-6 py-16 text-center text-sm text-stone-500">
-              Belum ada aktivitas notifikasi.
+            <div className="px-6 py-16 flex flex-col items-center text-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-[#ECF2EE] text-[#144535] flex items-center justify-center">
+                <Bell className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-stone-800">Belum ada notifikasi</p>
+                <p className="text-xs text-stone-500 max-w-[220px] leading-relaxed">
+                  Riwayat simpan, ekspor PDF/PNG, dan pencatatan agenda akan tampil di sini.
+                </p>
+              </div>
             </div>
           ) : (
             notifications.map((n) => (

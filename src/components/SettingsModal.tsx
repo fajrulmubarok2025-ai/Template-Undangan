@@ -169,8 +169,14 @@ export function SettingsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="bg-white border border-stone-200 rounded-xl w-full max-w-lg overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 animate-modal-backdrop"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white border border-stone-200 rounded-xl w-full max-w-lg overflow-hidden shadow-2xl animate-modal-panel"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200">
           <div>
             <h2 className="font-serif text-2xl font-semibold text-stone-900">
